@@ -16,7 +16,9 @@ execution-plan init ./planning
 ```
 
 Open the loopback URL printed by the CLI. With no outline, the setup page
-points to the project-breakdown skill installed in the target repository.
+provides a prompt for the installed project-breakdown skill that includes the
+plan directory and the running server's URL. After the agent initializes the
+approved outline, return to the same tab. It switches to the board automatically.
 Pass `--outline outline.json` to initialize an approved plan directly.
 Use `execution-plan serve ./planning` to reopen it.
 
@@ -101,7 +103,7 @@ The repository plan API accepts a patch for one task at a time. Include the
 `revision` and `task_id` from `GET /api/plan`, plus `base` and `changes`
 objects holding the original and proposed values. Send JSON to `POST /api/plan`
 with the board's loopback origin. Send Markdown details separately from
-title or completion because they live in different files.
+title, effort (`scope`), or completion because they live in different files.
 
 ### Customize the board
 

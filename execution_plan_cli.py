@@ -59,7 +59,8 @@ def main(argv=None):
                 print(initialize_repository(args.outline, args.directory, skill_release=VERSION))
             if args.no_serve:
                 path = shlex.quote(str(args.directory.resolve()))
-                print(f"Start the board with execution-plan serve {path} --port {args.port}")
+                print("If the setup page is already open, return to it to see the board.")
+                print(f"Otherwise, start the board with execution-plan serve {path} --port {args.port}")
                 return 0
         run_server(args.directory, args.port, open_browser=args.open)
     except (OSError, PlanError, OverflowError) as error:

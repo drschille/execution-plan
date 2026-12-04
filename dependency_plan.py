@@ -101,12 +101,15 @@ def _validate_rows(connection):
 
 
 def _validate_fields(fields):
-    if not isinstance(fields, dict) or not fields or fields.keys() - set(EDIT_FIELDS):
+    if not isinstance(fields, dict) or not fields or fields.keys() - {*EDIT_FIELDS, "scope"}:
         raise PlanError("Supply at least one editable task field.")
     for key, value in fields.items():
         if key == "complete":
             if type(value) is not bool:
                 raise PlanError("Completion must be true or false.")
+        elif key == "scope":
+            if value not in ("S", "M", "L"):
+                raise PlanError("Effort must be S, M, or L.")
         elif (
             not isinstance(value, str)
             or len(value) > TEXT_LIMIT
@@ -183,7 +186,7 @@ def update_plan(path, revision, updates):
 
         with connection:
             for task_id, fields in updates.items():
-                # Keys are limited to EDIT_FIELDS by validation.
+                # Keys are limited to editable fields by validation.
                 assignments = ", ".join(f"{field} = ?" for field in fields)
                 updated = connection.execute(
                     f"UPDATE tasks SET {assignments} WHERE id = ?",

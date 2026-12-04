@@ -6,9 +6,15 @@
 <link rel="stylesheet" href="/dependency-graph.css">
 <main class="masthead">
   <h1>Set up your plan</h1>
-  <p>Run the project-breakdown skill in your agent and ask it to plan this project.</p>
-  <p>Use <code>{{project_directory}}</code> as the plan directory.</p>
-  <p>If you already have an outline, run <code>execution-plan init --outline outline.json --no-serve</code> from that directory.</p>
+  <p>Paste this prompt into your coding agent and add a short description of your project.</p>
+  <blockquote>
+    Use the project-breakdown skill to plan this project. Execution Plan is already
+    waiting for an approved plan at <code>{{setup_url}}</code>. After I approve the
+    outline, initialize it in <code>{{project_directory}}</code> with
+    <code>execution-plan init --outline outline.json --no-serve</code> from that
+    directory. Keep the existing server running and send me back to the same URL.
+  </blockquote>
+  <p>This page will switch to the board automatically when the plan is ready.</p>
   <p role="status">Waiting for an approved plan…</p>
 </main>
 <script>

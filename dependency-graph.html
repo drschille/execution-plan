@@ -94,6 +94,13 @@
   <form id="edit-form">
     <div class="edit-fields">
       <label id="task-title-field">Task title<input id="task-title" maxlength="8192" required autofocus></label>
+      <label>Effort
+        <select id="task-scope">
+          <option value="S">S — Small</option>
+          <option value="M">M — Medium</option>
+          <option value="L">L — Large</option>
+        </select>
+      </label>
       <label id="task-description-field" hidden>Description<textarea id="task-description" maxlength="8192"></textarea></label>
       <label>Acceptance criteria<textarea id="task-criteria" maxlength="8192" required></textarea></label>
       <label>Domain notes<textarea id="task-notes" maxlength="8192"></textarea></label>

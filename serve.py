@@ -145,7 +145,9 @@ class GraphHandler(BaseHTTPRequestHandler):
                 self.json_response(200, {"ready": self.server.ready()})
             elif self.path in ("/", "/dependency-graph.html") and self.server.waiting and not self.server.ready():
                 page = (ASSET_DIR / "setup.html").read_text(encoding="utf-8")
-                self.respond(200, "text/html", page.replace("{{project_directory}}", escape(str(self.root))).encode())
+                page = page.replace("{{setup_url}}", f"http://{self.expected_host}/")
+                page = page.replace("{{project_directory}}", escape(str(self.root)))
+                self.respond(200, "text/html", page.encode())
             elif self.path == PLAN_URL:
                 self.json_response(200, self.server.read())
             elif self.path == "/api/project":

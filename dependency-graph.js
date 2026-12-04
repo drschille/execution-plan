@@ -1,5 +1,6 @@
 const fromFile = location.protocol === 'file:';
 const markdownFields = { description: 'Description', criteria: 'Acceptance criteria', notes: 'Domain notes' };
+const repositoryEditFields = { title: 'Task title', scope: 'Effort', ...markdownFields };
 const importedFields = { title: 'Title', criteria: 'Acceptance criteria', notes: 'Domain notes', complete: 'Completion' };
 const cards = new Map();
 let areas = [], waveTitles = [], tasks = [], connections = [];
@@ -251,11 +252,12 @@ get('start-edit').onclick = () => {
   editor.style.setProperty('--area', areas[task.area][1]);
   get('edit-context').textContent = taskContext(task);
   get('edit-meta').textContent = prerequisites(task);
-  get('task-title-field').hidden = get('task-complete-field').hidden = repositoryPlan;
-  get('task-title').disabled = repositoryPlan;
+  get('task-complete-field').hidden = repositoryPlan;
   get('task-description-field').hidden = !repositoryPlan;
   get('task-description').value = task.description ?? '';
   get('task-title').value = task.title;
+  const effort = get('task-scope');
+  if (effort) effort.value = task.scope;
   get('task-criteria').value = task.criteria;
   get('task-notes').value = task.notes;
   get('task-complete').checked = completed.has(task.id);
@@ -280,19 +282,20 @@ drawer.addEventListener('close', () => {
   detailsTrigger?.focus();
   detailsTrigger = undefined;
 });
-function markdownDraft() {
-  return Object.fromEntries(Object.keys(markdownFields).map(
-    key => [key, get('task-' + key).value.trim()]
-  ));
+function repositoryDraft() {
+  return Object.fromEntries(Object.keys(repositoryEditFields).flatMap(key => {
+    const input = get('task-' + key);
+    return input ? [[key, input.value.trim()]] : [];
+  }));
 }
 
 function refreshEditConflict() {
   if (!editor.open || !editBase) return;
   const latest = byId.get(editBase.id);
-  const draft = repositoryPlan ? markdownDraft() : null;
-  const fields = repositoryPlan ? markdownFields : importedFields;
+  const draft = repositoryPlan ? repositoryDraft() : null;
+  const fields = repositoryPlan ? repositoryEditFields : { ...importedFields, scope: 'Effort' };
   const conflicts = repositoryPlan && latest
-    ? Object.keys(fields).filter(key => draft[key] !== editBase[key] &&
+    ? Object.keys(draft).filter(key => draft[key] !== editBase[key] &&
         latest[key] !== editBase[key] && latest[key] !== draft[key])
     : [];
   editConflict = repositoryPlan ? !latest || conflicts.length > 0
@@ -320,7 +323,7 @@ get('acknowledge-edit').onclick = () => {
   const latest = byId.get(editBase?.id);
   if (!latest || busy) return;
   if (repositoryPlan) {
-    for (const [key, value] of Object.entries(markdownDraft())) {
+    for (const [key, value] of Object.entries(repositoryDraft())) {
       if (value === editBase[key]) get('task-' + key).value = latest[key];
     }
   }
@@ -343,12 +346,24 @@ get('edit-form').onsubmit = async event => {
     return;
   }
   if (repositoryPlan) {
-    const fields = Object.fromEntries(Object.entries(markdownDraft()).filter(
+    const entries = Object.entries(repositoryDraft()).filter(
       ([key, value]) => value !== editBase[key]
-    ));
-    if (!Object.keys(fields).length || await saveUpdates({ [task.id]: fields }, get('edit-message'), editBase)) {
-      returnToDetails();
+    );
+    const metadata = Object.fromEntries(entries.filter(([key]) => !Object.hasOwn(markdownFields, key)));
+    const details = Object.fromEntries(entries.filter(([key]) => Object.hasOwn(markdownFields, key)));
+    const feedback = get('edit-message');
+    if (Object.keys(metadata).length) {
+      if (!await saveUpdates({ [task.id]: metadata }, feedback, editBase)) return;
+      editBase = { ...editBase, ...metadata };
+      refreshEditConflict();
     }
+    if (Object.keys(details).length && !await saveUpdates({ [task.id]: details }, feedback, editBase)) {
+      if (Object.keys(metadata).length) {
+        message(feedback, 'Task metadata saved. Markdown details could not be saved. ' + feedback.textContent, true);
+      }
+      return;
+    }
+    returnToDetails();
     return;
   }
   const fields = {
@@ -357,6 +372,8 @@ get('edit-form').onsubmit = async event => {
     notes: get('task-notes').value.trim(),
     complete: get('task-complete').checked
   };
+  const effort = get('task-scope');
+  if (effort) fields.scope = effort.value;
   if (await saveUpdates({ [task.id]: fields }, get('edit-message'))) returnToDetails();
 };
 

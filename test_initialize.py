@@ -1,5 +1,6 @@
 """Tests for creating independent plans from a JSON outline."""
 
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -91,7 +92,9 @@ class InitializerTest(unittest.TestCase):
             content = (Path(__file__).parent / BUNDLED_SKILL).read_bytes()
             with patch("initialize.__file__", str(root / "initialize.py")), patch(
                 "initialize.urlopen", return_value=BytesIO(content)
-            ) as download:
+            ) as download, patch(
+                "initialize.SKILL_SHA256", hashlib.sha256(content).hexdigest()
+            ):
                 initialize_repository(EXAMPLE, root / "plan")
             download.assert_called_once_with(SKILL_URL, timeout=15)
             self.assertEqual((root / "plan" / SKILL_PATH).read_bytes(), content)
@@ -110,6 +113,18 @@ class InitializerTest(unittest.TestCase):
                 with self.assertRaisesRegex(PlanError, "did not match"):
                     initialize_repository(EXAMPLE, root / "mismatch", skill_release="0.3.0")
             self.assertEqual(list((root / "mismatch").iterdir()), [])
+
+    def test_uses_bundled_skill_when_pinned_release_is_older(self):
+        published = b"published skill"
+        with TemporaryDirectory() as temporary, patch(
+            "initialize.urlopen", return_value=BytesIO(published)
+        ), patch("initialize.SKILL_SHA256", hashlib.sha256(published).hexdigest()):
+            target = Path(temporary) / "plan"
+            initialize_repository(EXAMPLE, target, skill_release="0.3.1")
+            self.assertEqual(
+                (target / SKILL_PATH).read_bytes(),
+                (Path(__file__).parent / BUNDLED_SKILL).read_bytes(),
+            )
 
     def test_invalid_download_leaves_no_partial_plan(self):
         with TemporaryDirectory() as temporary:

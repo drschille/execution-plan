@@ -222,7 +222,7 @@ def save_repository(root, revision, task_id, base, changes):
     if not changes or base.keys() != changes.keys():
         raise PlanError("Supply a base value for each changed field.")
     fields = set(changes)
-    metadata_fields = {"title", "complete"}
+    metadata_fields = {"title", "scope", "complete"}
     detail_fields = set(SECTIONS.values())
     if fields <= metadata_fields:
         _validate_fields(base)

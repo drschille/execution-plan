@@ -175,6 +175,20 @@ class RepositoryApiTest(unittest.TestCase):
         self.assertEqual(self.save(revision, "G1", {"criteria": original}, {"criteria": "Other edit"})[0], 409)
         self.assertEqual(self.request("GET", PLAN_URL)[1]["tasks"][0]["criteria"], "First edit")
 
+    def test_repository_title_and_effort_edits_persist(self):
+        _, plan = self.request("GET", PLAN_URL)
+        task = plan["tasks"][0]
+        base = {key: task[key] for key in ("title", "scope")}
+        changes = {"title": "Survey and photograph the beds", "scope": "L"}
+        markdown = self.root / "tasks" / f"{task['id']}.md"
+        original_details = markdown.read_bytes()
+        self.assertEqual(self.save(plan["revision"], task["id"], base, changes)[0], 200)
+        self.assertEqual(self.save(plan["revision"], task["id"], base, {**changes, "scope": "M"})[0], 409)
+        self.assertEqual(self.save(plan["revision"], task["id"], changes, {**changes, "scope": "XL"})[0], 400)
+        _, updated = self.request("GET", PLAN_URL)
+        self.assertEqual({key: updated["tasks"][0][key] for key in changes}, changes)
+        self.assertEqual(markdown.read_bytes(), original_details)
+
     def test_repository_assets_and_agents(self):
         self.assertIn(b"Phosphor Icons Regular", self.request("GET", "/")[1])
         (self.root / "custom.html").write_text("<title>Custom layout</title>")
@@ -230,7 +244,11 @@ class SetupApiTest(unittest.TestCase):
                 worker = Thread(target=server.serve_forever, daemon=True)
                 worker.start()
                 try:
-                    self.assertIn(b"Set up your plan", self.request("GET", "/")[1])
+                    setup = self.request("GET", "/")[1]
+                    self.assertIn(b"Set up your plan", setup)
+                    self.assertIn(f"http://127.0.0.1:{self.port}/".encode(), setup)
+                    self.assertIn(str(root).encode(), setup)
+                    self.assertIn(b"--no-serve", setup)
                     self.assertEqual(self.request("GET", "/api/setup"), (200, {"ready": False}))
                     initialize_repository(Path(__file__).parent / "examples/community-garden.json", root)
                     self.assertEqual(self.request("GET", "/api/setup"), (200, {"ready": True}))

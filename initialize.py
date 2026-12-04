@@ -139,7 +139,12 @@ def skill_content(release=None):
         if local_copy is not None:
             return local_copy
         raise PlanError("Could not fetch the project-breakdown skill from GitHub.") from error
-    if hashlib.sha256(content).hexdigest() != expected:
+    actual = hashlib.sha256(content).hexdigest()
+    if actual != expected:
+        # A development checkout can have a newer skill than its pinned release.
+        # Keep its bundled instructions when the download is the known release.
+        if local_copy is not None and release == SKILL_RELEASE and actual == SKILL_SHA256:
+            return local_copy
         raise PlanError("The downloaded project-breakdown skill did not match the release.")
     return content
 

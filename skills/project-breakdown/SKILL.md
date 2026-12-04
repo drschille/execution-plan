@@ -33,7 +33,7 @@ Propose distinct work areas and their repository boundaries where relevant. Shar
 
 ## Phase 3 — Review tasks and execution waves
 
-Present a text outline grouped into numbered waves. Give each task an ID, title, work area, estimated scope (Small, Medium, or Large), and prerequisite task IDs (None for Wave 1). Prepare acceptance criteria and relevant domain notes for each task.
+Present a text outline grouped into numbered waves. Give each task an ID, title, short description, work area, estimated scope (Small, Medium, or Large), and prerequisite task IDs (None for Wave 1). Draft each description yourself from the planning conversation and agreed scope. Explain the work and its boundaries in one or two sentences and include it in the outline for review. Prepare verifiable acceptance criteria and relevant domain notes for each task.
 
 Size each task for one focused session, such as a single screen, API contract, or data model. Split tasks that exceed that boundary regardless of their scope label. Check that IDs are unique, prerequisite IDs exist, and every prerequisite is in a strictly earlier wave. Tasks in the same wave must be independent.
 
@@ -138,6 +138,7 @@ exec "$cached/execution-plan" "$@"
          "area": "Backend",
          "scope": "S",
          "title": "Add a health endpoint",
+         "description": "Expose a lightweight endpoint that reports whether the service is running.",
          "criteria": "- The endpoint returns HTTP 200.\n- A test verifies the response.",
          "requires": []
        }
@@ -145,9 +146,9 @@ exec "$cached/execution-plan" "$@"
    }
    ```
 
-   Wave numbers are one-based indexes into the array of wave title strings. Every ID in `requires` must refer to a task in a strictly earlier wave. If the reviewed waves violate that rule, get approval for the corrected wave assignment before generating the plan. The `area` must exactly match a declared label. Use `S`, `M`, or `L` for `scope`. Put optional `description` and `notes` on the task as strings. Encode lists of criteria or notes as Markdown within a single string.
+   Wave numbers are one-based indexes into the array of wave title strings. Every ID in `requires` must refer to a task in a strictly earlier wave. If the reviewed waves violate that rule, get approval for the corrected wave assignment before generating the plan. The `area` must exactly match a declared label. Use `S`, `M`, or `L` for `scope`. Include the reviewed `description` on each task as a string. Add `notes` when applicable. Encode lists of criteria or notes as Markdown within a single string.
 2. Run `bash <bootstrap> init /path/to/plan-directory --outline /path/to/outline.json --no-serve`. If the CLI rejects the outline, use the error to correct its format and retry before giving the board launch command. Verify that initialization creates `plan.json` and `tasks/<id>.md`, with all tasks open. Preserve an existing plan if the initializer reports a collision. The initializer installs the skill under the target project's `.agents/skills/` directory if absent.
-3. Link the outline and plan. If the setup server is already running, it will refresh to the board. Otherwise give the user the launch command `execution-plan serve /path/to/plan-directory` for an installed CLI, or `bash <bootstrap> serve /path/to/plan-directory` for a cached runtime and retain the bootstrap script for that command. Name a ready task from Wave 1.
+3. Link the outline and plan. If the user started setup with `execution-plan init` or provided a waiting setup URL, the existing server will pick up the plan. Send the user back to the supplied URL, including its port, or tell them to return to their existing setup tab if the URL is unavailable. Treat any launch command printed by `--no-serve` as a fallback for when no server is running. If there is no running setup server, give the user the launch command `execution-plan serve /path/to/plan-directory` for an installed CLI, or `bash <bootstrap> serve /path/to/plan-directory` for a cached runtime and retain the bootstrap script for that command. Name a ready task from Wave 1.
 
 ### Standalone HTML graph
 
