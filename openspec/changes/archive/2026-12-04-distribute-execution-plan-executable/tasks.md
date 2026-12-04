@@ -15,4 +15,4 @@
 
 ## 3. Release verification
 
-- [ ] 3.1 Publish the verified GitHub assets and matching tap update. From clean environments, verify Linux skill bootstrap and macOS Homebrew-first and Python-source setup against the public release, including a fresh project without an outline and one with an approved outline.
+- [x] 3.1 Publish the verified GitHub assets and matching tap update. From clean environments, verify Linux skill bootstrap and macOS Homebrew-first and Python-source setup against the public release, including a fresh project without an outline and one with an approved outline.
