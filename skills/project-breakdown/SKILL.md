@@ -45,17 +45,88 @@ Ask the user whether any tasks need splitting, can be removed, or leave screens 
 
 Use this path by default so approved projects can track implementation progress. Use the standalone HTML path when the user explicitly requests a static graph. After outline approval, use the project's chosen plan directory when available. Keep the planner runtime separate from the target project.
 
-Resolve the runtime in this order:
+Resolve the command using the Bash bootstrap below. Save the code as a temporary script outside the project and invoke it as `bash <bootstrap> <execution-plan arguments>`. Use it first with `--version` before creating project files. It reuses a compatible installed CLI, uses a verified user-local cache, or fetches the pinned release. Ask the user to run the printed Homebrew command if a Mac has neither the CLI nor Python 3.12 or newer.
 
-1. Use the `runtime/` directory beside this skill, or a compatible Execution Plan checkout explicitly provided by the user. The runtime must contain `initialize.py`, `serve.py`, `dependency_plan.py`, `repository_plan.py`, and the `dependency-graph.html`, `dependency-graph.css`, and `dependency-graph.js` assets.
-2. If the runtime is missing, look for the tagged `v0.2.1` release of `https://github.com/drschille/execution-plan`. Download and extract the tagged source archive into a user-local cache outside the target project, or clone the same tag with `git clone --depth 1 --branch v0.2.1 https://github.com/drschille/execution-plan.git <cache-directory>`. Reuse the cached runtime on subsequent runs. Check the expected files before invoking Python. If the release is unavailable or the download is blocked, ask for a compatible local checkout.
-3. Check for Python 3.9 or newer using `python3 --version`. The planner uses only the Python standard library. Preserve the runtime's license and third-party notices when distributing it.
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-In the commands below, replace `/path/to/execution-plan` with the resolved runtime directory.
+version=0.3.0
+base="https://github.com/drschille/execution-plan/releases/download/v$version"
+prefix="execution-plan-$version"
+
+if command -v execution-plan >/dev/null 2>&1; then
+  installed=$(execution-plan --version 2>/dev/null || true)
+  case "$installed" in
+    "execution-plan 0.3."*) exec execution-plan "$@" ;;
+  esac
+fi
+
+python=
+case "$(uname -s):$(uname -m)" in
+  Linux:x86_64) kind=linux-x86_64 ;;
+  Darwin:arm64|Darwin:x86_64)
+    kind=source
+    for candidate in python3.12 python3; do
+      if command -v "$candidate" >/dev/null 2>&1 &&
+          "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then
+        python=$candidate
+        break
+      fi
+    done
+    if [[ -z "$python" ]]; then
+      printf '%s\n' 'Install the CLI with: brew install drschille/tap/execution-plan' >&2
+      exit 1
+    fi
+    ;;
+  *) printf '%s\n' 'No Execution Plan release matches this platform.' >&2; exit 1 ;;
+esac
+
+umask 077
+parent="${XDG_CACHE_HOME:-$HOME/.cache}/execution-plan/$version"
+cached="$parent/$kind"
+file="$prefix-$kind.tar.gz"
+mkdir -p "$parent"
+if [[ ! -f "$cached/.verified" ]]; then
+  lock="$cached.lock"
+  if ! mkdir "$lock" 2>/dev/null; then
+    printf '%s\n' 'Another Execution Plan download is in progress. Retry shortly.' >&2
+    exit 1
+  fi
+  temporary=
+  trap 'if [[ -n "$temporary" ]]; then rm -rf -- "$temporary"; fi; rmdir "$lock"' EXIT
+  if [[ ! -f "$cached/.verified" ]]; then
+    temporary=$(mktemp -d "$parent/.download.XXXXXX")
+    curl -fsSL --max-time 120 "$base/SHA256SUMS" -o "$temporary/SHA256SUMS"
+    curl -fsSL --max-time 120 "$base/$file" -o "$temporary/$file"
+    expected=$(awk -v name="$file" '$2 == name {print $1}' "$temporary/SHA256SUMS")
+    if command -v sha256sum >/dev/null 2>&1; then
+      actual=$(sha256sum "$temporary/$file")
+    else
+      actual=$(shasum -a 256 "$temporary/$file")
+    fi
+    if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || "${actual%% *}" != "$expected" ]]; then
+      printf '%s\n' 'Execution Plan release checksum verification failed.' >&2
+      exit 1
+    fi
+    tar -xzf "$temporary/$file" -C "$temporary"
+    printf '%s\n' "$expected" >"$temporary/$prefix/.verified"
+    mv "$temporary/$prefix" "$cached"
+  fi
+  if [[ -n "$temporary" ]]; then rm -rf -- "$temporary"; fi
+  rmdir "$lock"
+  trap - EXIT
+fi
+
+if [[ "$kind" == source ]]; then
+  exec "$python" "$cached/execution_plan_cli.py" "$@"
+fi
+exec "$cached/execution-plan" "$@"
+```
 
 1. Save the approved outline as UTF-8 JSON, using the stable task IDs and dependency order from review. Include project name and board title, work areas with hex colors, ordered wave titles, and tasks with IDs, wave numbers, work-area labels, scope, title, acceptance criteria, and prerequisite IDs. Include descriptions and notes when supplied.
-2. Run `python3 /path/to/execution-plan/initialize.py /path/to/outline.json /path/to/plan-directory`. Verify that it creates `plan.json` and `tasks/<id>.md`, with all tasks open. The initializer installs this skill under `.agents/skills/` in the target project if absent. Preserve any existing plan if the initializer reports a collision.
-3. Link the outline and plan, give the command `python3 /path/to/execution-plan/serve.py --project-dir /path/to/plan-directory`, and name a ready task from Wave 1. Progress is saved by the board into the repository files.
+2. Run `bash <bootstrap> init /path/to/plan-directory --outline /path/to/outline.json --no-serve`. Verify that it creates `plan.json` and `tasks/<id>.md`, with all tasks open. Preserve an existing plan if the initializer reports a collision. The initializer installs the skill under the target project's `.agents/skills/` directory if absent.
+3. Link the outline and plan. If the setup server is already running, it will refresh to the board. Otherwise give the user the launch command `execution-plan serve /path/to/plan-directory` for an installed CLI, or `bash <bootstrap> serve /path/to/plan-directory` for a cached runtime and retain the bootstrap script for that command. Name a ready task from Wave 1.
 
 ### Standalone HTML graph
 
