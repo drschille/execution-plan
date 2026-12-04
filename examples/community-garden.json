@@ -1,0 +1,60 @@
+{
+  "project": {
+    "name": "Community Garden",
+    "title": "Spring opening plan",
+    "workspace": "Volunteer workspace",
+    "description": "Prepare the neighborhood garden for opening day."
+  },
+  "areas": [
+    {"label": "Garden preparation", "color": "#b8f4cd"},
+    {"label": "Volunteer coordination", "color": "#dcc2f7"}
+  ],
+  "waves": ["Survey", "Prepare", "Open"],
+  "tasks": [
+    {
+      "id": "G1",
+      "wave": 1,
+      "area": "Garden preparation",
+      "scope": "S",
+      "title": "Inspect the garden beds",
+      "criteria": "Record the beds that need soil or repairs.",
+      "requires": []
+    },
+    {
+      "id": "V1",
+      "wave": 1,
+      "area": "Volunteer coordination",
+      "scope": "S",
+      "title": "Confirm volunteers",
+      "criteria": "Collect availability for preparation and opening day.",
+      "requires": []
+    },
+    {
+      "id": "G2",
+      "wave": 2,
+      "area": "Garden preparation",
+      "scope": "M",
+      "title": "Repair and fill the beds",
+      "criteria": "Complete repairs and top up the soil in each flagged bed.",
+      "requires": ["G1"]
+    },
+    {
+      "id": "V2",
+      "wave": 2,
+      "area": "Volunteer coordination",
+      "scope": "S",
+      "title": "Assign opening-day roles",
+      "criteria": "Share the volunteer schedule.",
+      "requires": ["G1", "V1"]
+    },
+    {
+      "id": "G3",
+      "wave": 3,
+      "area": "Garden preparation",
+      "scope": "M",
+      "title": "Open the garden",
+      "criteria": "Open the gate at the advertised time with a volunteer on site.",
+      "requires": ["G2", "V2"]
+    }
+  ]
+}
