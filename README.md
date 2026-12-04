@@ -2,6 +2,21 @@
 
 A local browser board for planning work in waves. See what is ready, trace its prerequisites, edit task details, and commit progress alongside the project.
 
+## Distribution plan
+
+Distribute the complete `project-breakdown` skill folder with a `runtime/`
+directory so the skill can initialize and serve plans on machines with Python
+3.9 or newer. The bundle includes the Python modules, board assets and license
+notices. Project data stays in the destination repository.
+
+Publish the standalone runtime from the public `drschille/execution-plan`
+repository as a tagged GitHub release. The skill can download or clone the
+same pinned tag into a user-local cache if its bundled runtime is missing.
+Publish the first compatible tag before offering the skill as a bare
+`SKILL.md` download. Verify both paths from a clean directory and keep the
+bundled runtime and fallback tag aligned. A Homebrew tap can be added later
+as an optional terminal installation method.
+
 ## Run the sample
 
 Clone or download this repository. With Python 3.9 or later on macOS or Linux, run these commands in the checkout. No packages are required.
@@ -22,15 +37,32 @@ Copy [the sample outline](examples/community-garden.json) and edit it. It has fo
 | `project` | Project `name` and board `title`. `workspace` and `description` are optional. |
 | `areas` | Unique work-area `label` values and their six-digit hex `color` values. |
 | `waves` | Wave titles in execution order, starting at 1. |
-| `tasks` | A unique `id`, numbered `wave`, work-area label in `area`, `scope` of S, M, or L, `title`, `criteria`, optional `notes`, and prerequisite IDs in `requires`. Prerequisites must belong to earlier waves. |
+| `tasks` | A unique `id`, numbered `wave`, work-area label in `area`, `scope` of S, M, or L, `title`, `criteria`, optional `description` and `notes`, and prerequisite IDs in `requires`. Prerequisites must belong to earlier waves. |
 
-Save the JSON and run `python3 initialize.py outline.json /path/to/project`. The initializer creates `execution-plan.json` and `dependency-graph.sql` in the target directory. It starts every task incomplete and refuses to replace an existing plan. Run the app with `python3 serve.py --project-dir /path/to/project`. An optional `PROJECT-OVERVIEW.md` in that directory adds a link in the board header.
+Save the JSON and run `python3 initialize.py outline.json /path/to/project`. The initializer creates `plan.json` and the task Markdown files in the target directory. Use `--legacy-sql` to create a SQL plan. It starts every task incomplete and refuses to replace an existing plan. Run the app with `python3 serve.py --project-dir /path/to/project`. An optional `PROJECT-OVERVIEW.md` in that directory adds a link in the board header.
+
+### Hand off an approved project breakdown
+
+In the project-breakdown skill, request an Execution Plan board or
+repository-tracked progress. After approving the task outline, save it as JSON
+using the fields above. From the Execution Plan checkout, point the initializer
+and board at the same project directory:
+
+```sh
+python3 initialize.py /path/to/approved-outline.json /path/to/plan-directory
+python3 serve.py --project-dir /path/to/plan-directory
+```
+
+Commit the initialized `plan.json` and `tasks/` directory to the project
+repository. The browser saves completion in JSON and edits narrative task details
+in Markdown. The board renders paragraphs, bullet lists, emphasis, and inline code.
+Task titles and dependency changes can be reviewed as edits to `plan.json`.
 
 ## Use the board
 
 Click a card to trace its immediate prerequisites and dependents. Double-click it for details and editing. Check a task off to update downstream readiness. Connected views of the same plan update automatically. If someone saves a newer version of a task while you are editing it, the app keeps your draft and asks you to review the saved version.
 
-The SQL file is the source of truth for tasks and progress. Commit it and the project metadata to keep a record of changes. To inspect the snapshot with the SQLite CLI, run `sqlite3 :memory: '.read dependency-graph.sql' 'SELECT id, title, complete FROM tasks ORDER BY position;'` from the project directory.
+For an existing SQL plan, the SQL file is the source of truth for tasks and progress. Commit it and the project metadata to keep a record of changes. To inspect the snapshot with the SQLite CLI, run `sqlite3 :memory: '.read dependency-graph.sql' 'SELECT id, title, complete FROM tasks ORDER BY position;'` from the project directory.
 
 The service binds to loopback and keeps data on the machine running it. Use a different project directory for an independent plan. The test suite uses disposable snapshots.
 
@@ -43,3 +75,51 @@ python3 -m unittest discover
 ## License
 
 The app is MIT-licensed. See [LICENSE](LICENSE) and the [third-party notices](THIRD-PARTY-NOTICES).
+
+## Repository plan format
+
+A version 1 repository plan has a UTF-8 `plan.json` with `version`, `project`,
+`areas`, `waves`, and `tasks`. Each task stores its ID, title, work-area label,
+numbered wave, scope, prerequisite IDs, and a boolean `complete`. Task IDs use
+ASCII letters, digits, hyphens, and underscores, start with a letter or digit,
+and are unique regardless of case. Prerequisites must refer to earlier waves.
+
+Every task has a UTF-8 `tasks/<id>.md` file with the reserved headings
+`# Description`, `# Acceptance criteria`, and optional `# Notes`.
+The acceptance criteria must contain text. Commit the JSON and Markdown
+files to retain the plan and progress together.
+
+The repository plan API accepts a patch for one task at a time. Include the
+`revision` and `task_id` from `GET /api/plan`, plus `base` and `changes`
+objects holding the original and proposed values. Send JSON to `POST /api/plan`
+with the board's loopback origin. Send Markdown details separately from
+title or completion because they live in different files.
+
+### Customize the board
+
+Add an optional `plan-config.json` next to `plan.json`. For example:
+
+```json
+{
+  "layout": "board/layout.html",
+  "stylesheet": "board/theme.css",
+  "agents": {
+    "areas": {"Garden preparation": "planning-agent"},
+    "tasks": {"G1": "survey-agent"}
+  }
+}
+```
+
+Start a custom layout by copying `dependency-graph.html`. Keep its element IDs,
+form fields, dialog elements, and Phosphor symbols, plus the links to
+`dependency-graph.css` and `dependency-graph.js`. The shared script binds to those
+elements. The service resolves the HTML and CSS overrides within the plan
+directory and serves them on the standard board routes. Omit either override
+to use the corresponding bundled asset. Only run layouts from repositories you
+trust, as the browser treats a layout as site code. Agent assignments are
+displayed on task cards, with task assignments taking precedence.
+
+The service accepts independent updates even when another client has saved a
+newer revision. A differing saved value for an edited field returns HTTP 409.
+A retry with the same proposed value succeeds. Direct Git or file edits do
+not participate in the service's write lock.

@@ -3,11 +3,14 @@
 import argparse
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
+from tempfile import TemporaryDirectory
 
 from dependency_plan import PlanError, SCHEMA, _validate_rows, dump
+from repository_plan import PLAN_FILE, TASK_DIR, encode_details, json_bytes, validate_plan
 from serve import DEFAULT_PROJECT, PROJECT_INFO, unique_object
 
 
@@ -113,13 +116,87 @@ def initialize(source, destination):
     return destination / SNAPSHOT
 
 
+def initialize_repository(source, destination):
+    """Publish an approved outline as JSON and per-task Markdown."""
+    try:
+        outline = json.loads(source.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+        if not isinstance(outline, dict) or set(outline) != {"project", "areas", "waves", "tasks"}:
+            raise PlanError("Provide project, areas, waves, and tasks.")
+        if not isinstance(outline["tasks"], list):
+            raise PlanError("Provide a list of tasks.")
+        plan = {**outline, "version": 1, "tasks": []}
+        details = []
+        for task in outline["tasks"]:
+            required = {"id", "wave", "area", "scope", "title", "criteria", "requires"}
+            if not isinstance(task, dict) or required - task.keys() or task.keys() - (
+                required | {"description", "notes"}
+            ):
+                raise PlanError("Each task needs id, wave, area, scope, title, criteria, and requires.")
+            narrative = {
+                "description": task.get("description", ""),
+                "criteria": task["criteria"],
+                "notes": task.get("notes", ""),
+            }
+            details_bytes = encode_details(narrative)
+            metadata = {key: value for key, value in task.items() if key not in narrative}
+            plan["tasks"].append({**metadata, "complete": False})
+            details.append(details_bytes)
+        validate_plan(plan)
+        plan_bytes = json_bytes(plan)
+    except PlanError:
+        raise
+    except (ValueError, OSError, RecursionError) as error:
+        raise PlanError(f"Could not initialize the outline: {error}") from error
+
+    destination.mkdir(parents=True, exist_ok=True)
+    if any(os.path.lexists(destination / name) for name in (PLAN_FILE, SNAPSHOT, PROJECT_INFO)):
+        raise PlanError("A project plan already exists here. Its files were kept.")
+    tasks_dir = destination / TASK_DIR
+    if tasks_dir.is_symlink():
+        raise PlanError("The tasks directory must be inside the plan directory.")
+    created_dir = False
+    created = []
+    try:
+        with TemporaryDirectory(prefix=".initialize-plan-", dir=destination) as temporary:
+            stage = Path(temporary)
+            files = []
+            for index, task in enumerate(plan["tasks"]):
+                name = f"{task['id']}.md"
+                staged = stage / name
+                staged.write_bytes(details[index])
+                files.append((staged, tasks_dir / name))
+            staged_plan = stage / PLAN_FILE
+            staged_plan.write_bytes(plan_bytes)
+            files.append((staged_plan, destination / PLAN_FILE))
+            try:
+                tasks_dir.mkdir()
+                created_dir = True
+            except FileExistsError:
+                if not tasks_dir.is_dir() or tasks_dir.is_symlink():
+                    raise
+            for staged, target in files:
+                os.link(staged, target)
+                created.append(target)
+    except OSError as error:
+        for path in reversed(created):
+            path.unlink()
+        if created_dir and not any(tasks_dir.iterdir()):
+            tasks_dir.rmdir()
+        if isinstance(error, FileExistsError):
+            raise PlanError("A project plan file already exists here. Its files were kept.") from error
+        raise
+    return destination / PLAN_FILE
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("outline", type=Path, help="approved JSON outline")
     parser.add_argument("directory", type=Path, help="new or existing directory without a plan")
+    parser.add_argument("--legacy-sql", action="store_true", help="initialize a SQL snapshot")
     args = parser.parse_args()
+    create = initialize if args.legacy_sql else initialize_repository
     try:
-        print(initialize(args.outline, args.directory))
+        print(create(args.outline, args.directory))
     except (OSError, PlanError) as error:
         parser.exit(1, f"{error}\n")
 

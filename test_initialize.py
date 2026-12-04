@@ -6,7 +6,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from dependency_plan import PlanError, read_plan, update_plan
-from initialize import initialize
+from initialize import initialize, initialize_repository
+from repository_plan import load_repository
 from serve import project_info
 
 
@@ -49,6 +50,26 @@ class InitializerTest(unittest.TestCase):
                     with self.assertRaises(PlanError):
                         initialize(source, root / "new")
                     self.assertFalse((root / "new").exists())
+
+    def test_repository_initialization_and_colliding_task_file(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            destination = root / "plan"
+            (destination / "tasks").mkdir(parents=True)
+            collision = destination / "tasks/V1.md"
+            collision.write_text("keep this")
+            with self.assertRaisesRegex(PlanError, "already exists"):
+                initialize_repository(EXAMPLE, destination)
+            self.assertEqual(list((destination / "tasks").iterdir()), [collision])
+            self.assertEqual(collision.read_text(), "keep this")
+            self.assertFalse((destination / "plan.json").exists())
+            collision.unlink()
+            self.assertEqual(initialize_repository(EXAMPLE, destination), destination / "plan.json")
+            _, view = load_repository(destination)
+            self.assertFalse(any(task["complete"] for task in view["tasks"]))
+            self.assertEqual(len(view["tasks"]), 5)
+            with self.assertRaisesRegex(PlanError, "already exists"):
+                initialize_repository(EXAMPLE, destination)
 
 
 if __name__ == "__main__":

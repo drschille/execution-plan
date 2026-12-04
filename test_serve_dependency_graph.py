@@ -1,5 +1,6 @@
 """Loopback HTTP contract tests for the Pilot execution graph."""
 
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 
-from initialize import initialize
+from initialize import initialize, initialize_repository
 from serve import EVENTS_URL, FILES, PLAN_URL, GraphHandler, graph_server
 
 
@@ -45,6 +46,10 @@ class GraphApiTest(unittest.TestCase):
     def test_routes(self):
         for route in FILES:
             self.assertEqual(self.request("GET", route)[0], 200)
+        html = self.request("GET", "/")[1]
+        self.assertIn(b"Phosphor Icons Regular", html)
+        self.assertIn(b'href="dependency-graph.css"', html)
+        self.assertIn(b'src="dependency-graph.js"', html)
         self.assertEqual(self.request("GET", PLAN_URL)[0], 200)
         for route in ("/dependency-graph.sql", "/../dependency-graph.sql", "/.git/config"):
             status, payload = self.request("GET", route)
@@ -125,6 +130,89 @@ class GraphApiTest(unittest.TestCase):
         sock.shutdown(socket.SHUT_RDWR)
         self.assertTrue(finished.wait(5), "disconnected stream handler stayed open")
 
+
+class RepositoryApiTest(unittest.TestCase):
+    request = GraphApiTest.request
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        initialize_repository(Path(__file__).parent / "examples/community-garden.json", self.root)
+        self.start_server()
+
+    def start_server(self):
+        server = graph_server(self.root, 0)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        def stop():
+            server.shutdown()
+            thread.join()
+            server.server_close()
+        self.addCleanup(stop)
+        self.port = server.server_port
+        self.origin = f"http://127.0.0.1:{self.port}"
+
+    def save(self, revision, task, base, changes):
+        return self.request("POST", PLAN_URL, json.dumps({
+            "revision": revision, "task_id": task, "base": base, "changes": changes,
+        }), {"Origin": self.origin, "Content-Type": "application/json"})
+
+    def test_repository_concurrent_updates_retry_and_conflict(self):
+        _, plan = self.request("GET", PLAN_URL)
+        revision = plan["revision"]
+        with ThreadPoolExecutor(max_workers=2) as clients:
+            requests = [
+                clients.submit(self.save, revision, task, {"complete": False}, {"complete": True})
+                for task in ("G1", "V1")
+            ]
+            self.assertEqual([request.result()[0] for request in requests], [200, 200])
+        _, saved = self.request("GET", PLAN_URL)
+        self.assertEqual({task["id"] for task in saved["tasks"] if task["complete"]}, {"G1", "V1"})
+        self.assertEqual(self.save(revision, "G1", {"complete": False}, {"complete": True}), (200, saved))
+        original = saved["tasks"][0]["criteria"]
+        self.assertEqual(self.save(revision, "G1", {"criteria": original}, {"criteria": "First edit"})[0], 200)
+        self.assertEqual(self.save(revision, "G1", {"criteria": original}, {"criteria": "Other edit"})[0], 409)
+        self.assertEqual(self.request("GET", PLAN_URL)[1]["tasks"][0]["criteria"], "First edit")
+
+    def test_repository_assets_and_agents(self):
+        self.assertIn(b"Phosphor Icons Regular", self.request("GET", "/")[1])
+        (self.root / "custom.html").write_text("<title>Custom layout</title>")
+        (self.root / "custom.css").write_text("body { color: blue; }")
+        config = self.root / "plan-config.json"
+        config.write_text(json.dumps({
+            "layout": "custom.html", "stylesheet": "custom.css",
+            "agents": {"areas": {"Garden preparation": "area-agent"}, "tasks": {"G1": "task-agent"}},
+        }))
+        self.assertEqual(self.request("GET", "/"), (200, b"<title>Custom layout</title>"))
+        self.assertEqual(self.request("GET", "/dependency-graph.css"), (200, b"body { color: blue; }"))
+        self.assertEqual(self.request("GET", "/dependency-graph.js")[0], 200)
+        _, plan = self.request("GET", PLAN_URL)
+        by_id = {task["id"]: task for task in plan["tasks"]}
+        self.assertEqual(by_id["G1"]["agent"], "task-agent")
+        self.assertEqual(by_id["G2"]["agent"], "area-agent")
+        (self.root / "escape.css").symlink_to(Path(__file__).resolve())
+        config.write_text(json.dumps({"stylesheet": "escape.css"}))
+        status, error = self.request("GET", "/dependency-graph.css")
+        self.assertEqual(status, 500)
+        self.assertIn("error", error)
+
+    def test_repository_plan_persists_after_restart_and_recovers(self):
+        status, plan = self.request("GET", PLAN_URL)
+        self.assertEqual(status, 200)
+        self.assertEqual(plan["format"], "repository")
+        self.assertEqual(self.request("GET", "/api/project")[1]["name"], "Community Garden")
+        status, saved = self.save(plan["revision"], "G1", {"complete": False}, {"complete": True})
+        self.assertEqual(status, 200)
+        path = self.root / "tasks/G1.md"
+        markdown = path.read_bytes()
+        path.write_text("invalid")
+        self.assertEqual(self.request("GET", PLAN_URL)[0], 500)
+        path.write_bytes(markdown)
+        self.assertEqual(self.request("GET", PLAN_URL), (200, saved))
+        with graph_server(self.root, 0) as reopened:
+            self.assertEqual(reopened.read()["revision"], saved["revision"])
+            self.assertTrue(reopened.read()["tasks"][0]["complete"])
 
 if __name__ == "__main__":
     unittest.main()

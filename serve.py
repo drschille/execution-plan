@@ -9,6 +9,7 @@ import sqlite3
 from threading import Condition, Thread
 
 from dependency_plan import PlanError, StalePlan, read_plan, update_plan
+from repository_plan import PLAN_FILE, load_config, load_repository, project_path, save_repository, unique_object
 
 
 ASSET_DIR = Path(__file__).resolve().parent
@@ -18,6 +19,8 @@ EVENTS_URL = "/api/plan/events"
 FILES = {
     "/": ("dependency-graph.html", "text/html"),
     "/dependency-graph.html": ("dependency-graph.html", "text/html"),
+    "/dependency-graph.css": ("dependency-graph.css", "text/css"),
+    "/dependency-graph.js": ("dependency-graph.js", "text/javascript"),
     "/PROJECT-OVERVIEW.md": ("PROJECT-OVERVIEW.md", "text/plain"),
 }
 DEFAULT_PROJECT = {"name": "Execution plan", "title": "Execution plan", "workspace": "", "description": ""}
@@ -27,7 +30,8 @@ MAX_BODY = 4 * 1024 * 1024
 class PlanWatcher:
     """Validate changes once per service and share the latest observation."""
 
-    def __init__(self, snapshot):
+    def __init__(self, read, snapshot=None):
+        self.read = read
         self.snapshot = snapshot
         self.changed = Condition()
         self.sequence = 0
@@ -43,14 +47,16 @@ class PlanWatcher:
                 if self.closed:
                     return
             try:
-                info = self.snapshot.stat()
-                signature = (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                info = self.snapshot.stat() if self.snapshot is not None else None
+                signature = None if info is None else (
+                    info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+                )
             except OSError:
                 signature = ()
-            if signature != previous:
+            if signature is None or signature != previous:
                 previous = signature
                 try:
-                    observation = ("revision", read_plan(self.snapshot)["revision"])
+                    observation = ("revision", self.read()["revision"])
                 except PlanError:
                     observation = ("unavailable", "The saved plan is temporarily unreadable.")
                 with self.changed:
@@ -75,16 +81,10 @@ class PlanWatcher:
         self.thread.join()
 
 
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON key.")
-        result[key] = value
-    return result
-
-
-def project_info(root):
+def project_info(root, repository=False):
+    if repository:
+        fields = load_repository(root)[0]['project']
+        return {**DEFAULT_PROJECT, **fields, 'overview': (root / 'PROJECT-OVERVIEW.md').is_file()}
     path = root / PROJECT_INFO
     try:
         fields = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
@@ -141,13 +141,18 @@ class GraphHandler(BaseHTTPRequestHandler):
             return
         try:
             if self.path == PLAN_URL:
-                self.json_response(200, read_plan(self.snapshot))
+                self.json_response(200, self.server.read())
             elif self.path == "/api/project":
-                self.json_response(200, project_info(self.root))
+                self.json_response(200, project_info(self.root, self.server.repository))
             elif self.path in FILES:
                 filename, content_type = FILES[self.path]
-                directory = ASSET_DIR if content_type == "text/html" else self.root
+                directory = self.root if content_type == "text/plain" else ASSET_DIR
                 path = directory / filename
+                override = {"text/html": "layout", "text/css": "stylesheet"}.get(content_type)
+                if self.server.repository and override:
+                    settings, _ = load_config(self.root)
+                    if override in settings:
+                        path = project_path(self.root, settings[override])
                 if path.is_file():
                     self.respond(200, content_type, path.read_bytes())
                 else:
@@ -211,11 +216,18 @@ class GraphHandler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError):
             self.error(400, "The request body is not valid JSON.")
             return
-        if not isinstance(request, dict) or request.keys() != {"revision", "updates"}:
-            self.error(400, "Supply a plan revision and task updates.")
-            return
         try:
-            self.json_response(200, update_plan(self.snapshot, request["revision"], request["updates"]))
+            if self.server.repository:
+                if not isinstance(request, dict) or request.keys() != {"revision", "task_id", "base", "changes"}:
+                    raise PlanError("Supply a revision, task ID, base values, and changed values.")
+                plan = save_repository(
+                    self.root, request["revision"], request["task_id"], request["base"], request["changes"]
+                )
+            else:
+                if not isinstance(request, dict) or request.keys() != {"revision", "updates"}:
+                    raise PlanError("Supply a plan revision and task updates.")
+                plan = update_plan(self.snapshot, request["revision"], request["updates"])
+            self.json_response(200, plan)
         except StalePlan as error:
             self.error(409, str(error))
         except PlanError as error:
@@ -228,7 +240,14 @@ class GraphHandler(BaseHTTPRequestHandler):
 class GraphServer(ThreadingHTTPServer):
     def __init__(self, root, port):
         super().__init__(("127.0.0.1", port), partial(GraphHandler, root=root))
-        self.plan_watcher = PlanWatcher(root / "dependency-graph.sql")
+        self.repository = (root / PLAN_FILE).exists() or (root / PLAN_FILE).is_symlink()
+        snapshot = root / "dependency-graph.sql"
+        self.read = partial(self.read_repository, root) if self.repository else partial(read_plan, snapshot)
+        self.plan_watcher = PlanWatcher(self.read, None if self.repository else snapshot)
+
+    @staticmethod
+    def read_repository(root):
+        return load_repository(root)[1]
 
     def server_close(self):
         if hasattr(self, "plan_watcher"):
@@ -244,7 +263,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765, help="loopback port (default: 8765)")
     parser.add_argument("--project-dir", type=Path, default=Path.cwd(),
-                        help="directory containing the project SQL snapshot")
+                        help="directory containing a repository plan or SQL snapshot")
     args = parser.parse_args()
     with graph_server(args.project_dir.resolve(), args.port) as server:
         print(f"Open http://127.0.0.1:{server.server_port}/", flush=True)
