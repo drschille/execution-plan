@@ -4,17 +4,14 @@ A local browser board for planning work in waves. See what is ready, trace its p
 
 ## Distribution plan
 
-Distribute the complete `project-breakdown` skill folder with a `runtime/`
-directory so the skill can initialize and serve plans on machines with Python
-3.9 or newer. The bundle includes the Python modules, board assets and license
-notices. Project data stays in the destination repository.
+The [project-breakdown skill](skills/project-breakdown/SKILL.md) can be installed on its own.
+It uses an available runtime or downloads the pinned GitHub release to a local
+cache. Project data stays in the destination repository.
 
 Publish the standalone runtime from the public `drschille/execution-plan`
 repository as a tagged GitHub release. The skill can download or clone the
 same pinned tag into a user-local cache if its bundled runtime is missing.
-Publish the first compatible tag before offering the skill as a bare
-`SKILL.md` download. Verify both paths from a clean directory and keep the
-bundled runtime and fallback tag aligned. A Homebrew tap can be added later
+Verify the skill download and standalone runtime from clean directories before publishing a release. A Homebrew tap can be added later
 as an optional terminal installation method.
 
 ## Run the sample
@@ -39,7 +36,7 @@ Copy [the sample outline](examples/community-garden.json) and edit it. It has fo
 | `waves` | Wave titles in execution order, starting at 1. |
 | `tasks` | A unique `id`, numbered `wave`, work-area label in `area`, `scope` of S, M, or L, `title`, `criteria`, optional `description` and `notes`, and prerequisite IDs in `requires`. Prerequisites must belong to earlier waves. |
 
-Save the JSON and run `python3 initialize.py outline.json /path/to/project`. The initializer creates `plan.json` and the task Markdown files in the target directory. Use `--legacy-sql` to create a SQL plan. It starts every task incomplete and refuses to replace an existing plan. Run the app with `python3 serve.py --project-dir /path/to/project`. An optional `PROJECT-OVERVIEW.md` in that directory adds a link in the board header.
+Save the JSON and run `python3 initialize.py outline.json /path/to/project`. The initializer creates `plan.json` and the task Markdown files in the target directory. Use `--legacy-sql` to create a SQL plan. It starts every task incomplete and refuses to replace an existing plan. For new JSON and Markdown plans, it also installs the project-breakdown skill at `.agents/skills/project-breakdown/SKILL.md` in the containing Git repository, or in the plan directory when there is no Git repository. It preserves an existing skill and uses the release copy included with the CLI, fetching the pinned copy from GitHub when the local copy is unavailable. Run the app with `python3 serve.py --project-dir /path/to/project`. An optional `PROJECT-OVERVIEW.md` in that directory adds a link in the board header.
 
 ### Hand off an approved project breakdown
 

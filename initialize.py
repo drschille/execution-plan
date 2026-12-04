@@ -2,12 +2,14 @@
 
 import argparse
 from contextlib import closing
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
 from tempfile import TemporaryDirectory
+from urllib.request import urlopen
 
 from dependency_plan import PlanError, SCHEMA, _validate_rows, dump
 from repository_plan import PLAN_FILE, TASK_DIR, encode_details, json_bytes, validate_plan
@@ -15,6 +17,10 @@ from serve import DEFAULT_PROJECT, PROJECT_INFO, unique_object
 
 
 SNAPSHOT = "dependency-graph.sql"
+BUNDLED_SKILL = Path("skills/project-breakdown/SKILL.md")
+SKILL_PATH = Path(".agents") / BUNDLED_SKILL
+SKILL_URL = f"https://raw.githubusercontent.com/drschille/execution-plan/v0.2.1/{BUNDLED_SKILL.as_posix()}"
+SKILL_SHA256 = "c348b5578b74b084f5b3cb7212443dffa7c9ff8913eb0811fdca2b2166b1e114"
 
 
 def check_text(value, field):
@@ -116,6 +122,50 @@ def initialize(source, destination):
     return destination / SNAPSHOT
 
 
+def skill_content():
+    bundled = Path(__file__).resolve().parent / BUNDLED_SKILL
+    if bundled.is_file():
+        return bundled.read_bytes()
+    try:
+        with urlopen(SKILL_URL, timeout=15) as response:
+            content = response.read(64 * 1024 + 1)
+    except OSError as error:
+        raise PlanError("Could not fetch the project-breakdown skill from GitHub.") from error
+    if hashlib.sha256(content).hexdigest() != SKILL_SHA256:
+        raise PlanError("The downloaded project-breakdown skill did not match the release.")
+    return content
+
+
+def install_skill(destination, created, directories):
+    destination = destination.resolve()
+    root = next(
+        (path for path in (destination, *destination.parents) if (path / ".git").exists()),
+        destination,
+    )
+    skill = root / SKILL_PATH
+    parents = tuple(reversed(tuple(SKILL_PATH.parents)[:-1]))
+    if any((root / parent).is_symlink() for parent in parents):
+        raise PlanError("The skill directory must be inside the project.")
+    if os.path.lexists(skill):
+        return
+    content = skill_content()
+    for parent in parents:
+        directory = root / parent
+        try:
+            directory.mkdir()
+            directories.append(directory)
+        except FileExistsError:
+            if directory.is_symlink() or not directory.is_dir():
+                raise PlanError(f"Cannot install the skill in {directory}.")
+    try:
+        output = skill.open("xb")
+    except FileExistsError:
+        return
+    created.append(skill)
+    with output:
+        output.write(content)
+
+
 def initialize_repository(source, destination):
     """Publish an approved outline as JSON and per-task Markdown."""
     try:
@@ -154,7 +204,7 @@ def initialize_repository(source, destination):
     tasks_dir = destination / TASK_DIR
     if tasks_dir.is_symlink():
         raise PlanError("The tasks directory must be inside the plan directory.")
-    created_dir = False
+    directories = []
     created = []
     try:
         with TemporaryDirectory(prefix=".initialize-plan-", dir=destination) as temporary:
@@ -167,21 +217,24 @@ def initialize_repository(source, destination):
                 files.append((staged, tasks_dir / name))
             staged_plan = stage / PLAN_FILE
             staged_plan.write_bytes(plan_bytes)
-            files.append((staged_plan, destination / PLAN_FILE))
             try:
                 tasks_dir.mkdir()
-                created_dir = True
+                directories.append(tasks_dir)
             except FileExistsError:
                 if not tasks_dir.is_dir() or tasks_dir.is_symlink():
                     raise
             for staged, target in files:
                 os.link(staged, target)
                 created.append(target)
-    except OSError as error:
+            install_skill(destination, created, directories)
+            os.link(staged_plan, destination / PLAN_FILE)
+            created.append(destination / PLAN_FILE)
+    except (OSError, PlanError) as error:
         for path in reversed(created):
             path.unlink()
-        if created_dir and not any(tasks_dir.iterdir()):
-            tasks_dir.rmdir()
+        for directory in reversed(directories):
+            if not any(directory.iterdir()):
+                directory.rmdir()
         if isinstance(error, FileExistsError):
             raise PlanError("A project plan file already exists here. Its files were kept.") from error
         raise

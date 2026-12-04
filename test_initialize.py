@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+from io import BytesIO
 
 from dependency_plan import PlanError, read_plan, update_plan
-from initialize import initialize, initialize_repository
+from initialize import BUNDLED_SKILL, SKILL_PATH, SKILL_URL, initialize, initialize_repository
 from repository_plan import load_repository
 from serve import project_info
 
@@ -70,6 +72,39 @@ class InitializerTest(unittest.TestCase):
             self.assertEqual(len(view["tasks"]), 5)
             with self.assertRaisesRegex(PlanError, "already exists"):
                 initialize_repository(EXAMPLE, destination)
+
+    def test_installs_skill_at_git_root_and_preserves_existing_copy(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / ".git").mkdir()
+            initialize_repository(EXAMPLE, root / "planning")
+            installed = root / SKILL_PATH
+            self.assertEqual(installed.read_bytes(), (Path(__file__).parent / BUNDLED_SKILL).read_bytes())
+            self.assertFalse((root / "planning" / SKILL_PATH).exists())
+            installed.write_text("project customization")
+            initialize_repository(EXAMPLE, root / "next-plan")
+            self.assertEqual(installed.read_text(), "project customization")
+
+    def test_downloads_pinned_skill_when_local_copy_is_missing(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            content = (Path(__file__).parent / BUNDLED_SKILL).read_bytes()
+            with patch("initialize.__file__", str(root / "initialize.py")), patch(
+                "initialize.urlopen", return_value=BytesIO(content)
+            ) as download:
+                initialize_repository(EXAMPLE, root / "plan")
+            download.assert_called_once_with(SKILL_URL, timeout=15)
+            self.assertEqual((root / "plan" / SKILL_PATH).read_bytes(), content)
+
+    def test_invalid_download_leaves_no_partial_plan(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with patch("initialize.__file__", str(root / "initialize.py")), patch(
+                "initialize.urlopen", return_value=BytesIO(b"invalid")
+            ):
+                with self.assertRaisesRegex(PlanError, "did not match"):
+                    initialize_repository(EXAMPLE, root / "plan")
+            self.assertEqual(list((root / "plan").iterdir()), [])
 
 
 if __name__ == "__main__":
