@@ -51,7 +51,7 @@ Resolve the command using the Bash bootstrap below. Save the code as a temporary
 #!/usr/bin/env bash
 set -euo pipefail
 
-version=0.3.0
+version=0.3.1
 base="https://github.com/drschille/execution-plan/releases/download/v$version"
 prefix="execution-plan-$version"
 
@@ -124,8 +124,29 @@ fi
 exec "$cached/execution-plan" "$@"
 ```
 
-1. Save the approved outline as UTF-8 JSON, using the stable task IDs and dependency order from review. Include project name and board title, work areas with hex colors, ordered wave titles, and tasks with IDs, wave numbers, work-area labels, scope, title, acceptance criteria, and prerequisite IDs. Include descriptions and notes when supplied.
-2. Run `bash <bootstrap> init /path/to/plan-directory --outline /path/to/outline.json --no-serve`. Verify that it creates `plan.json` and `tasks/<id>.md`, with all tasks open. Preserve an existing plan if the initializer reports a collision. The initializer installs the skill under the target project's `.agents/skills/` directory if absent.
+1. Save the approved outline as UTF-8 JSON. Use the exact field names and value types below. Keep the approved task IDs and prerequisite edges.
+
+   ```json
+   {
+     "project": {"name": "Example project", "title": "MVP execution plan"},
+     "areas": [{"label": "Backend", "color": "#60A5FA"}],
+     "waves": ["Foundations"],
+     "tasks": [
+       {
+         "id": "T1",
+         "wave": 1,
+         "area": "Backend",
+         "scope": "S",
+         "title": "Add a health endpoint",
+         "criteria": "- The endpoint returns HTTP 200.\n- A test verifies the response.",
+         "requires": []
+       }
+     ]
+   }
+   ```
+
+   Wave numbers are one-based indexes into the array of wave title strings. Every ID in `requires` must refer to a task in a strictly earlier wave. If the reviewed waves violate that rule, get approval for the corrected wave assignment before generating the plan. The `area` must exactly match a declared label. Use `S`, `M`, or `L` for `scope`. Put optional `description` and `notes` on the task as strings. Encode lists of criteria or notes as Markdown within a single string.
+2. Run `bash <bootstrap> init /path/to/plan-directory --outline /path/to/outline.json --no-serve`. If the CLI rejects the outline, use the error to correct its format and retry before giving the board launch command. Verify that initialization creates `plan.json` and `tasks/<id>.md`, with all tasks open. Preserve an existing plan if the initializer reports a collision. The initializer installs the skill under the target project's `.agents/skills/` directory if absent.
 3. Link the outline and plan. If the setup server is already running, it will refresh to the board. Otherwise give the user the launch command `execution-plan serve /path/to/plan-directory` for an installed CLI, or `bash <bootstrap> serve /path/to/plan-directory` for a cached runtime and retain the bootstrap script for that command. Name a ready task from Wave 1.
 
 ### Standalone HTML graph

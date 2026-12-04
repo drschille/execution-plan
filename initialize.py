@@ -19,9 +19,9 @@ from serve import DEFAULT_PROJECT, PROJECT_INFO, unique_object
 SNAPSHOT = "dependency-graph.sql"
 BUNDLED_SKILL = Path("skills/project-breakdown/SKILL.md")
 SKILL_PATH = Path(".agents") / BUNDLED_SKILL
-SKILL_RELEASE = "0.3.0"
+SKILL_RELEASE = "0.3.1"
 SKILL_URL = f"https://raw.githubusercontent.com/drschille/execution-plan/v{SKILL_RELEASE}/{BUNDLED_SKILL.as_posix()}"
-SKILL_SHA256 = "84e7241237d4830d0306a81be84fa1dd1e15f9dfb780a6ac975b3b9d2e999b03"
+SKILL_SHA256 = "521e98dbc50c7614e721df75f80a08c866de9e801f0e89a983fa088ed3c90a09"
 
 
 def check_text(value, field):
