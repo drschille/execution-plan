@@ -1,0 +1,5 @@
+{
+  "name": "Execution Plan",
+  "title": "Repository-native project management MVP",
+  "description": "Developers and coding agents initialize a structured plan from an approved breakdown. Developers track completion through a browser board, and the project keeps its plan and progress in Git."
+}

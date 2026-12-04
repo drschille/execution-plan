@@ -2,17 +2,9 @@
 
 A local browser board for planning work in waves. See what is ready, trace its prerequisites, edit task details, and commit progress alongside the project.
 
-## Distribution plan
-
-The [project-breakdown skill](skills/project-breakdown/SKILL.md) can be installed on its own.
-It uses an available runtime or downloads the pinned GitHub release to a local
-cache. Project data stays in the destination repository.
-
-Publish the standalone runtime from the public `drschille/execution-plan`
-repository as a tagged GitHub release. The skill can download or clone the
-same pinned tag into a user-local cache if its bundled runtime is missing.
-Verify the skill download and standalone runtime from clean directories before publishing a release. A Homebrew tap can be added later
-as an optional terminal installation method.
+The [project-breakdown skill](skills/project-breakdown/SKILL.md) can also be installed on its own.
+It reuses a compatible CLI or verifies and caches the matching GitHub release.
+Project data stays in the destination repository.
 
 ## Install the CLI
 
@@ -161,4 +153,4 @@ python3 release/smoke-executable.py /tmp/execution-plan-build/execution-plan
 The smoke test runs the executable with an empty PATH. It verifies version
 reporting, project skill installation, and the transition from setup to the
 running board. The standalone repository's build workflow produces development builds for macOS arm64, macOS x86-64 and Linux x86-64. Public releases use a Linux executable and a macOS source formula.
-A public macOS release needs Developer ID signing and notarization.
+A standalone macOS executable release requires Developer ID signing and notarization.
