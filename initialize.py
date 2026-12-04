@@ -19,8 +19,9 @@ from serve import DEFAULT_PROJECT, PROJECT_INFO, unique_object
 SNAPSHOT = "dependency-graph.sql"
 BUNDLED_SKILL = Path("skills/project-breakdown/SKILL.md")
 SKILL_PATH = Path(".agents") / BUNDLED_SKILL
-SKILL_URL = f"https://raw.githubusercontent.com/drschille/execution-plan/v0.2.1/{BUNDLED_SKILL.as_posix()}"
-SKILL_SHA256 = "c348b5578b74b084f5b3cb7212443dffa7c9ff8913eb0811fdca2b2166b1e114"
+SKILL_RELEASE = "0.3.0"
+SKILL_URL = f"https://raw.githubusercontent.com/drschille/execution-plan/v{SKILL_RELEASE}/{BUNDLED_SKILL.as_posix()}"
+SKILL_SHA256 = "84e7241237d4830d0306a81be84fa1dd1e15f9dfb780a6ac975b3b9d2e999b03"
 
 
 def check_text(value, field):
@@ -129,7 +130,7 @@ def skill_content(release=None):
         return local_copy
     if release is not None and local_copy is None:
         raise PlanError("The executable is missing its release-matched skill.")
-    url = SKILL_URL if release is None else SKILL_URL.replace("/v0.2.1/", f"/v{release}/")
+    url = SKILL_URL if release is None else SKILL_URL.replace(f"/v{SKILL_RELEASE}/", f"/v{release}/")
     expected = SKILL_SHA256 if local_copy is None else hashlib.sha256(local_copy).hexdigest()
     try:
         with urlopen(url, timeout=5 if local_copy is not None else 15) as response:
