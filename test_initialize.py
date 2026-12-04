@@ -96,6 +96,21 @@ class InitializerTest(unittest.TestCase):
             download.assert_called_once_with(SKILL_URL, timeout=15)
             self.assertEqual((root / "plan" / SKILL_PATH).read_bytes(), content)
 
+    def test_release_skill_download_falls_back_offline_and_rejects_mismatch(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with patch("initialize.urlopen", side_effect=OSError("offline")) as download:
+                initialize_repository(EXAMPLE, root / "offline", skill_release="0.3.0")
+            self.assertIn("/v0.3.0/", download.call_args.args[0])
+            self.assertEqual(
+                (root / "offline" / SKILL_PATH).read_bytes(),
+                (Path(__file__).parent / BUNDLED_SKILL).read_bytes(),
+            )
+            with patch("initialize.urlopen", return_value=BytesIO(b"wrong release")):
+                with self.assertRaisesRegex(PlanError, "did not match"):
+                    initialize_repository(EXAMPLE, root / "mismatch", skill_release="0.3.0")
+            self.assertEqual(list((root / "mismatch").iterdir()), [])
+
     def test_invalid_download_leaves_no_partial_plan(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

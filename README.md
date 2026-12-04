@@ -120,3 +120,27 @@ The service accepts independent updates even when another client has saved a
 newer revision. A differing saved value for an edited field returns HTTP 409.
 A retry with the same proposed value succeeds. Direct Git or file edits do
 not participate in the service's write lock.
+
+## Shared CLI from source
+
+Run `python3 execution_plan_cli.py --version` to check the CLI version.
+Use `python3 execution_plan_cli.py init /path/to/plan --outline outline.json`
+to initialize a plan and start its foreground loopback server. Omit the outline to install the skill and open a setup page, or serve the existing plan if present. Use `--no-serve` to prepare files and exit, `--port` to change the port, and `--open` to open the browser. Use `python3 execution_plan_cli.py serve /path/to/plan` to start the server separately. The CLI returns 0 on success, 1 for an operational error such
+as an invalid outline or existing plan, and 2 for invalid command syntax.
+
+## Build a development executable
+
+On a supported native host, use Python 3.12 to build and smoke-test a
+self-contained executable:
+
+```sh
+python3 -m pip install -r release/requirements.txt
+python3 release/build-executable.py /tmp/execution-plan-build
+python3 release/smoke-executable.py /tmp/execution-plan-build/execution-plan
+```
+
+The smoke test runs the executable with an empty PATH. It verifies version
+reporting, project skill installation, and the transition from setup to the
+running board. The standalone repository's build workflow targets macOS arm64,
+macOS x86-64 and Linux x86-64. Its output is for development verification.
+A public macOS release needs Developer ID signing and notarization.

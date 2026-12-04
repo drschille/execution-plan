@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Execution Plan</title>
+<link rel="stylesheet" href="/dependency-graph.css">
+<main class="masthead">
+  <h1>Set up your plan</h1>
+  <p>Run the project-breakdown skill in your agent and ask it to plan this project.</p>
+  <p>Use <code>{{project_directory}}</code> as the plan directory.</p>
+  <p>If you already have an outline, run <code>execution-plan init --outline outline.json --no-serve</code> from that directory.</p>
+  <p role="status">Waiting for an approved plan…</p>
+</main>
+<script>
+async function checkPlan() {
+  try {
+    const response = await fetch('/api/setup');
+    if (response.ok && (await response.json()).ready) {
+      location.reload();
+      return;
+    }
+  } catch {
+    // The server can be restarted while setup is open.
+  }
+  setTimeout(checkPlan, 1000);
+}
+checkPlan();
+</script>
+</html>

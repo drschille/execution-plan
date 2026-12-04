@@ -1,0 +1,103 @@
+{
+  "project": {
+    "name": "Execution Plan",
+    "title": "Repository-native project management MVP",
+    "description": "Developers and coding agents initialize a structured plan from an approved breakdown. Developers track completion through a browser board, and the project keeps its plan and progress in Git."
+  },
+  "areas": [
+    {"label": "Repository format", "color": "#b8f4cd"},
+    {"label": "Browser board", "color": "#a8d8ff"},
+    {"label": "CLI", "color": "#f8d38b"},
+    {"label": "Persistence", "color": "#dcc2f7"},
+    {"label": "Configuration", "color": "#f7b9c9"},
+    {"label": "Skill", "color": "#b8e7e1"},
+    {"label": "Integration", "color": "#dfdfdf"}
+  ],
+  "waves": ["Format and asset extraction", "Initialization and service", "Progress and skill integration", "End-to-end verification"],
+  "tasks": [
+    {
+      "id": "EP-01",
+      "wave": 1,
+      "area": "Repository format",
+      "scope": "M",
+      "title": "Define and validate the JSON and Markdown plan format",
+      "criteria": "Store task IDs, work areas, waves, prerequisites, and completion in plan.json. Store each task’s description, acceptance criteria, and notes in tasks/<id>.md. Reject duplicate IDs, missing task files, unknown prerequisite IDs, and prerequisites outside earlier waves.",
+      "notes": "Tasks are open or done. Derive readiness from prerequisite completion. Importing existing SQL plans is outside the MVP.",
+      "requires": []
+    },
+    {
+      "id": "EP-02",
+      "wave": 1,
+      "area": "Browser board",
+      "scope": "M",
+      "title": "Extract the current board into HTML, CSS, and JavaScript",
+      "criteria": "Move the existing layout, styles, and browser behavior into separate HTML, CSS, and JavaScript files. Serve the extracted assets and preserve the default board’s appearance, selection, dependencies, task details, and completion interactions.",
+      "requires": []
+    },
+    {
+      "id": "EP-03",
+      "wave": 2,
+      "area": "CLI",
+      "scope": "M",
+      "title": "Initialize a repository plan from an approved outline",
+      "criteria": "Convert a validated outline into the repository plan format with every task initially open. Invalid input leaves no partial plan, and initialization preserves existing plan files.",
+      "requires": ["EP-01"]
+    },
+    {
+      "id": "EP-04",
+      "wave": 2,
+      "area": "Persistence",
+      "scope": "M",
+      "title": "Read and update plans through the local service",
+      "criteria": "Serve task metadata and Markdown details from the repository. Persist completion and edits through the local service so reopening the board restores the saved plan.",
+      "requires": ["EP-01"]
+    },
+    {
+      "id": "EP-05",
+      "wave": 2,
+      "area": "Configuration",
+      "scope": "M",
+      "title": "Load layout and CSS overrides and resolve agent assignments",
+      "criteria": "Support repository-local layout templates and stylesheets while retaining the extracted browser behavior. Use the current board template and styles by default. Display effective agent assignments with task assignments taking precedence over work-area defaults.",
+      "notes": "Agent configuration records assignments. Agent launching is outside the MVP.",
+      "requires": ["EP-01", "EP-02"]
+    },
+    {
+      "id": "EP-06",
+      "wave": 3,
+      "area": "Persistence",
+      "scope": "M",
+      "title": "Preserve independent updates and report conflicting edits",
+      "criteria": "Preserve updates to different tasks from concurrent clients of the local service. When a save changes a field that another client changed from the same base version, report a conflict and retain the draft for review.",
+      "notes": "Revisit CRDTs if offline edits, merges across independent instances, or live editing of the same task text becomes a requirement.",
+      "requires": ["EP-04"]
+    },
+    {
+      "id": "EP-07",
+      "wave": 3,
+      "area": "Browser board",
+      "scope": "M",
+      "title": "Connect the extracted board to task details and completion",
+      "criteria": "Display Markdown task details, save open and done status from the board, and update readiness when prerequisites change. Refresh connected views as changes are saved.",
+      "requires": ["EP-02", "EP-04"]
+    },
+    {
+      "id": "EP-08",
+      "wave": 3,
+      "area": "Skill",
+      "scope": "S",
+      "title": "Have the breakdown skill produce the initializer input",
+      "criteria": "After plan approval, produce a structured outline accepted by the CLI, initialize the repository plan, and provide the command for opening the board.",
+      "requires": ["EP-03"]
+    },
+    {
+      "id": "EP-09",
+      "wave": 4,
+      "area": "Integration",
+      "scope": "S",
+      "title": "Verify initialization, customization, and concurrent editing",
+      "criteria": "Initialize a disposable repository from an approved outline. Verify the default board and repository overrides. Complete independent tasks in two sessions and confirm both updates persist. Verify a conflicting save retains the draft and completing prerequisites updates readiness. Reopen the board and inspect the Git diff for the saved changes.",
+      "requires": ["EP-05", "EP-06", "EP-07", "EP-08"]
+    }
+  ]
+}

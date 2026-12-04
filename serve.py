@@ -2,6 +2,7 @@
 
 import argparse
 from functools import partial
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -140,7 +141,12 @@ class GraphHandler(BaseHTTPRequestHandler):
             self.stream_plan()
             return
         try:
-            if self.path == PLAN_URL:
+            if self.path == "/api/setup":
+                self.json_response(200, {"ready": self.server.ready()})
+            elif self.path in ("/", "/dependency-graph.html") and self.server.waiting and not self.server.ready():
+                page = (ASSET_DIR / "setup.html").read_text(encoding="utf-8")
+                self.respond(200, "text/html", page.replace("{{project_directory}}", escape(str(self.root))).encode())
+            elif self.path == PLAN_URL:
                 self.json_response(200, self.server.read())
             elif self.path == "/api/project":
                 self.json_response(200, project_info(self.root, self.server.repository))
@@ -240,14 +246,33 @@ class GraphHandler(BaseHTTPRequestHandler):
 class GraphServer(ThreadingHTTPServer):
     def __init__(self, root, port):
         super().__init__(("127.0.0.1", port), partial(GraphHandler, root=root))
-        self.repository = (root / PLAN_FILE).exists() or (root / PLAN_FILE).is_symlink()
-        snapshot = root / "dependency-graph.sql"
-        self.read = partial(self.read_repository, root) if self.repository else partial(read_plan, snapshot)
-        self.plan_watcher = PlanWatcher(self.read, None if self.repository else snapshot)
+        self.root = root
+        self.snapshot = root / "dependency-graph.sql"
+        self.repository_at_start = self.has_repository()
+        self.waiting = not (self.repository_at_start or self.snapshot.exists())
+        self.plan_watcher = PlanWatcher(
+            self.read, None if self.repository_at_start or self.waiting else self.snapshot
+        )
 
-    @staticmethod
-    def read_repository(root):
-        return load_repository(root)[1]
+    def has_repository(self):
+        path = self.root / PLAN_FILE
+        return path.exists() or path.is_symlink()
+
+    @property
+    def repository(self):
+        return self.repository_at_start or (self.waiting and self.has_repository())
+
+    def read(self):
+        if self.repository:
+            return load_repository(self.root)[1]
+        return read_plan(self.snapshot)
+
+    def ready(self):
+        try:
+            self.read()
+        except PlanError:
+            return False
+        return True
 
     def server_close(self):
         if hasattr(self, "plan_watcher"):

@@ -122,21 +122,28 @@ def initialize(source, destination):
     return destination / SNAPSHOT
 
 
-def skill_content():
+def skill_content(release=None):
     bundled = Path(__file__).resolve().parent / BUNDLED_SKILL
-    if bundled.is_file():
-        return bundled.read_bytes()
+    local_copy = bundled.read_bytes() if bundled.is_file() else None
+    if release is None and local_copy is not None:
+        return local_copy
+    if release is not None and local_copy is None:
+        raise PlanError("The executable is missing its release-matched skill.")
+    url = SKILL_URL if release is None else SKILL_URL.replace("/v0.2.1/", f"/v{release}/")
+    expected = SKILL_SHA256 if local_copy is None else hashlib.sha256(local_copy).hexdigest()
     try:
-        with urlopen(SKILL_URL, timeout=15) as response:
+        with urlopen(url, timeout=5 if local_copy is not None else 15) as response:
             content = response.read(64 * 1024 + 1)
     except OSError as error:
+        if local_copy is not None:
+            return local_copy
         raise PlanError("Could not fetch the project-breakdown skill from GitHub.") from error
-    if hashlib.sha256(content).hexdigest() != SKILL_SHA256:
+    if hashlib.sha256(content).hexdigest() != expected:
         raise PlanError("The downloaded project-breakdown skill did not match the release.")
     return content
 
 
-def install_skill(destination, created, directories):
+def install_skill(destination, created, directories, release=None):
     destination = destination.resolve()
     root = next(
         (path for path in (destination, *destination.parents) if (path / ".git").exists()),
@@ -148,7 +155,7 @@ def install_skill(destination, created, directories):
         raise PlanError("The skill directory must be inside the project.")
     if os.path.lexists(skill):
         return
-    content = skill_content()
+    content = skill_content(release)
     for parent in parents:
         directory = root / parent
         try:
@@ -166,7 +173,25 @@ def install_skill(destination, created, directories):
         output.write(content)
 
 
-def initialize_repository(source, destination):
+def rollback_initialization(created, directories):
+    for path in reversed(created):
+        path.unlink()
+    for directory in reversed(directories):
+        if not any(directory.iterdir()):
+            directory.rmdir()
+
+
+def prepare_project(destination, release):
+    destination.mkdir(parents=True, exist_ok=True)
+    created, directories = [], []
+    try:
+        install_skill(destination, created, directories, release)
+    except (OSError, PlanError):
+        rollback_initialization(created, directories)
+        raise
+
+
+def initialize_repository(source, destination, *, skill_release=None):
     """Publish an approved outline as JSON and per-task Markdown."""
     try:
         outline = json.loads(source.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
@@ -226,15 +251,11 @@ def initialize_repository(source, destination):
             for staged, target in files:
                 os.link(staged, target)
                 created.append(target)
-            install_skill(destination, created, directories)
+            install_skill(destination, created, directories, skill_release)
             os.link(staged_plan, destination / PLAN_FILE)
             created.append(destination / PLAN_FILE)
     except (OSError, PlanError) as error:
-        for path in reversed(created):
-            path.unlink()
-        for directory in reversed(directories):
-            if not any(directory.iterdir()):
-                directory.rmdir()
+        rollback_initialization(created, directories)
         if isinstance(error, FileExistsError):
             raise PlanError("A project plan file already exists here. Its files were kept.") from error
         raise
