@@ -9,7 +9,7 @@
 ## 2. Executable packaging and installation paths
 
 - [x] 2.1 Build a Linux x86-64 executable with embedded board assets and skill. Verify initialization and board serving in an isolated environment without Python on PATH.
-- [ ] 2.2 Package the versioned Linux executable and source archives with checksums. Verify both final artifacts against their expected digests before publishing.
+- [x] 2.2 Package the versioned Linux executable and source archives with checksums. Verify both final artifacts against their expected digests before publishing.
 - [ ] 2.3 Update the skill to reuse an installed CLI, bootstrap Linux from the executable, and bootstrap macOS from source with compatible Python. Verify cache reuse, checksum rejection and the Homebrew handoff on a Mac without Python.
 - [ ] 2.4 Add a Homebrew source formula and terminal quickstart. Verify Homebrew supplies Python and that its installed CLI can initialize, serve and reopen a project.
 
