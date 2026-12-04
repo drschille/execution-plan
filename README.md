@@ -14,6 +14,25 @@ same pinned tag into a user-local cache if its bundled runtime is missing.
 Verify the skill download and standalone runtime from clean directories before publishing a release. A Homebrew tap can be added later
 as an optional terminal installation method.
 
+## Install the CLI
+
+On macOS, install from the Homebrew tap. Homebrew supplies Python 3.12.
+
+```sh
+brew install drschille/tap/execution-plan
+execution-plan init ./planning
+```
+
+Open the loopback URL printed by the CLI. With no outline, the setup page
+points to the project-breakdown skill installed in the target repository.
+Pass `--outline outline.json` to initialize an approved plan directly.
+Use `execution-plan serve ./planning` to reopen it.
+
+On Linux x86-64, unpack the matching executable archive from
+[GitHub Releases](https://github.com/drschille/execution-plan/releases) after
+checking it against `SHA256SUMS`. Run the extracted `execution-plan` command.
+The project-breakdown skill can also fetch and cache the release.
+
 ## Run the sample
 
 Clone or download this repository. With Python 3.9 or later on macOS or Linux, run these commands in the checkout. No packages are required.
@@ -120,3 +139,26 @@ The service accepts independent updates even when another client has saved a
 newer revision. A differing saved value for an edited field returns HTTP 409.
 A retry with the same proposed value succeeds. Direct Git or file edits do
 not participate in the service's write lock.
+
+## Shared CLI from source
+
+Run `python3 execution_plan_cli.py --version` to check the CLI version.
+Use `python3 execution_plan_cli.py init /path/to/plan --outline outline.json`
+to initialize a plan and start its foreground loopback server. Omit the outline to install the skill and open a setup page, or serve the existing plan if present. Use `--no-serve` to prepare files and exit, `--port` to change the port, and `--open` to open the browser. Use `python3 execution_plan_cli.py serve /path/to/plan` to start the server separately. The CLI returns 0 on success, 1 for an operational error such
+as an invalid outline or existing plan, and 2 for invalid command syntax.
+
+## Build a development executable
+
+On a supported native host, use Python 3.12 to build and smoke-test a
+self-contained executable:
+
+```sh
+python3 -m pip install -r release/requirements.txt
+python3 release/build-executable.py /tmp/execution-plan-build
+python3 release/smoke-executable.py /tmp/execution-plan-build/execution-plan
+```
+
+The smoke test runs the executable with an empty PATH. It verifies version
+reporting, project skill installation, and the transition from setup to the
+running board. The standalone repository's build workflow produces development builds for macOS arm64, macOS x86-64 and Linux x86-64. Public releases use a Linux executable and a macOS source formula.
+A public macOS release needs Developer ID signing and notarization.

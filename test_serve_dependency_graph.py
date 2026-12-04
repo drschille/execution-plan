@@ -216,3 +216,26 @@ class RepositoryApiTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SetupApiTest(unittest.TestCase):
+    request = GraphApiTest.request
+
+    def test_setup_transitions_to_plan_on_loopback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with graph_server(root, 0) as server:
+                self.assertEqual(server.server_address[0], "127.0.0.1")
+                self.port = server.server_port
+                worker = Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    self.assertIn(b"Set up your plan", self.request("GET", "/")[1])
+                    self.assertEqual(self.request("GET", "/api/setup"), (200, {"ready": False}))
+                    initialize_repository(Path(__file__).parent / "examples/community-garden.json", root)
+                    self.assertEqual(self.request("GET", "/api/setup"), (200, {"ready": True}))
+                    self.assertIn(b"dependency-graph.js", self.request("GET", "/")[1])
+                    self.assertEqual(self.request("GET", PLAN_URL)[1]["format"], "repository")
+                finally:
+                    server.shutdown()
+                    worker.join()
