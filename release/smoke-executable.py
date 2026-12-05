@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def serve(binary, project, env, *args):
     return subprocess.Popen(
-        [str(binary), *args, str(project), "--port", "0"],
+        [str(binary), *args, str(project), "--port", "0", "--no-open"],
         env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
 

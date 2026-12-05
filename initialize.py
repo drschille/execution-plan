@@ -22,9 +22,9 @@ from serve import (
 SNAPSHOT = "dependency-graph.sql"
 BUNDLED_SKILL = Path("skills/project-breakdown/SKILL.md")
 SKILL_PATH = Path(".agents") / BUNDLED_SKILL
-SKILL_RELEASE = "0.5.0"
+SKILL_RELEASE = "0.5.1"
 SKILL_URL = f"https://raw.githubusercontent.com/drschille/execution-plan/v{SKILL_RELEASE}/{BUNDLED_SKILL.as_posix()}"
-SKILL_SHA256 = "de7e587f06d3071edaf144108235a1a16d61bdf4dbb9e8b7a39d0a324c2b2d81"
+SKILL_SHA256 = "98eee08a362e3ca423a4669dbb7a2cc6a0e9e45bf2cf6979f015439e93e7ae15"
 
 
 def check_text(value, field):

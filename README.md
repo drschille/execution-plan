@@ -15,7 +15,8 @@ brew install drschille/tap/execution-plan
 execution-plan init ./planning
 ```
 
-Open the loopback URL printed by the CLI. With no outline, describe what you
+The CLI opens the loopback URL in your default browser and prints it in the
+terminal. With no outline, describe what you
 want to accomplish on the setup page or start from an editable example. The
 project-breakdown skill asks follow-up questions based on your goal and project
 context. To revise a saved plan, name it or give its path. The skill reviews
@@ -156,7 +157,7 @@ not participate in the service's write lock.
 
 Run `python3 execution_plan_cli.py --version` to check the CLI version.
 Use `python3 execution_plan_cli.py init /path/to/plan --outline outline.json`
-to initialize a plan and start its foreground loopback server. Omit the outline to install the skill and open a setup page, or serve the existing plan if present. Use `--no-serve` to prepare files and exit, `--port` to change the port, and `--open` to open the browser. Use `python3 execution_plan_cli.py serve /path/to/plan` to start the server separately. The CLI returns 0 on success, 1 for an operational error such
+to initialize a plan and start its foreground loopback server. Omit the outline to install the skill and open a setup page, or serve the existing plan if present. Both `init` and `serve` open the default browser. Use `--no-open` to keep the server running without opening a browser, `--no-serve` with `init` to prepare files and exit, or `--port` to change the port. Use `python3 execution_plan_cli.py serve /path/to/plan` to start the server separately. The CLI returns 0 on success, 1 for an operational error such
 as an invalid outline or existing plan, and 2 for invalid command syntax.
 
 ## Build a development executable

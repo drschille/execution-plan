@@ -12,10 +12,10 @@ from initialize import initialize_repository, prepare_project
 from serve import graph_server
 
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 
 
-def run_server(directory, port, *, open_browser=False):
+def run_server(directory, port, *, open_browser=True):
     try:
         server = graph_server(directory.resolve(), port)
     except OSError as error:
@@ -27,7 +27,10 @@ def run_server(directory, port, *, open_browser=False):
         print(f"Open {url}", flush=True)
         try:
             if open_browser:
-                webbrowser.open(url)
+                try:
+                    webbrowser.open(url)
+                except (OSError, webbrowser.Error):
+                    pass  # The printed URL can still be opened manually.
             server.serve_forever()
         except KeyboardInterrupt:
             pass
@@ -35,7 +38,12 @@ def run_server(directory, port, *, open_browser=False):
 
 def server_options(command):
     command.add_argument("--port", type=int, default=8765, help="loopback port")
-    command.add_argument("--open", action="store_true", help="open the URL in your browser")
+    browser = command.add_mutually_exclusive_group()
+    browser.add_argument("--open", dest="open_browser", action="store_true",
+                         help="open the URL in your default browser (default)")
+    browser.add_argument("--no-open", dest="open_browser", action="store_false",
+                         help="start the server without opening a browser")
+    command.set_defaults(open_browser=True)
 
 
 def main(argv=None):
@@ -62,7 +70,7 @@ def main(argv=None):
                 print("If the setup page is already open, return to it to see the board.")
                 print(f"Otherwise, start the board with execution-plan serve {path} --port {args.port}")
                 return 0
-        run_server(args.directory, args.port, open_browser=args.open)
+        run_server(args.directory, args.port, open_browser=args.open_browser)
     except (OSError, PlanError, OverflowError) as error:
         parser.exit(1, f"execution-plan: {error}\n")
     return 0

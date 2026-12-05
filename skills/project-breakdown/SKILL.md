@@ -69,7 +69,7 @@ Resolve the command using the Bash bootstrap below. Save the code as a temporary
 #!/usr/bin/env bash
 set -euo pipefail
 
-version=0.5.0
+version=0.5.1
 base="https://github.com/drschille/execution-plan/releases/download/v$version"
 prefix="execution-plan-$version"
 

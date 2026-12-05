@@ -1,10 +1,15 @@
 """Tests for the shared command-line interface."""
 
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+from execution_plan_cli import main
 
 
 ROOT = Path(__file__).resolve().parent
@@ -22,6 +27,34 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(version.returncode, 0)
         self.assertRegex(version.stdout, r"execution-plan \d+\.\d+\.\d+")
         self.assertEqual(self.command("unknown").returncode, 2)
+
+    def test_browser_launch_modes(self):
+        for args, opens, serves in (
+            (["serve"], True, True),
+            (["init"], True, True),
+            (["init", "--outline", "outline.json"], True, True),
+            (["serve", "--no-open"], False, True),
+            (["init", "--no-open"], False, True),
+            (["serve", "--open"], True, True),
+            (["init", "--open", "--no-serve"], False, False),
+        ):
+            with self.subTest(args=args), patch("execution_plan_cli.prepare_project"), patch(
+                "execution_plan_cli.initialize_repository"
+            ), patch("execution_plan_cli.graph_server") as create_server, patch(
+                "execution_plan_cli.webbrowser.open", side_effect=OSError("Browser unavailable")
+            ) as open_browser, redirect_stdout(StringIO()) as output:
+                server = create_server.return_value
+                server.server_port = 8765
+                self.assertEqual(main(args), 0)
+                if opens:
+                    open_browser.assert_called_once_with("http://127.0.0.1:8765/")
+                else:
+                    open_browser.assert_not_called()
+                if serves:
+                    server.serve_forever.assert_called_once()
+                    self.assertIn("Open http://127.0.0.1:8765/", output.getvalue())
+                else:
+                    create_server.assert_not_called()
 
     def test_outline_validation_and_existing_plan_protection(self):
         outline = ROOT / "examples/community-garden.json"
