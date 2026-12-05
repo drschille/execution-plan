@@ -191,6 +191,23 @@ class RepositoryApiTest(unittest.TestCase):
 
     def test_repository_assets_and_agents(self):
         self.assertIn(b"Phosphor Icons Regular", self.request("GET", "/")[1])
+        for name, custom in {
+            "dependency-graph.html": b"<title>Local board</title>",
+            "dependency-graph.css": b"body { color: red; }",
+            "dependency-graph.js": b"// Local board script",
+        }.items():
+            local = self.root / name
+            original = self.request("GET", f"/{name}")[1]
+            local.write_bytes(custom)
+            self.assertEqual(self.request("GET", f"/{name}"), (200, custom))
+            if name.endswith(".html"):
+                self.assertEqual(self.request("GET", "/"), (200, custom))
+            if name.endswith(".js"):
+                local.unlink()
+                self.assertEqual(self.request("GET", f"/{name}"), (200, original))
+                local.symlink_to(Path(__file__).resolve())
+                self.assertEqual(self.request("GET", f"/{name}")[0], 500)
+                local.unlink()
         (self.root / "custom.html").write_text("<title>Custom layout</title>")
         (self.root / "custom.css").write_text("body { color: blue; }")
         config = self.root / "plan-config.json"

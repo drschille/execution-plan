@@ -9,7 +9,7 @@ from unittest.mock import patch
 from io import BytesIO
 
 from dependency_plan import PlanError, read_plan, update_plan
-from initialize import BUNDLED_SKILL, SKILL_PATH, SKILL_URL, initialize, initialize_repository
+from initialize import BUNDLED_SKILL, SKILL_PATH, SKILL_RELEASE, SKILL_URL, initialize, initialize_repository
 from repository_plan import load_repository
 from serve import project_info
 
@@ -120,7 +120,7 @@ class InitializerTest(unittest.TestCase):
             "initialize.urlopen", return_value=BytesIO(published)
         ), patch("initialize.SKILL_SHA256", hashlib.sha256(published).hexdigest()):
             target = Path(temporary) / "plan"
-            initialize_repository(EXAMPLE, target, skill_release="0.3.1")
+            initialize_repository(EXAMPLE, target, skill_release=SKILL_RELEASE)
             self.assertEqual(
                 (target / SKILL_PATH).read_bytes(),
                 (Path(__file__).parent / BUNDLED_SKILL).read_bytes(),

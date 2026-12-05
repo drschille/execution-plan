@@ -4,11 +4,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up Execution Plan</title>
 <link rel="stylesheet" href="/dependency-graph.css">
-<main class="masthead">
+<style>
+  .setup { max-width: 48rem; padding: 1.5rem; margin-inline: auto; }
+  .setup textarea { display: block; width: 100%; margin: .4rem 0 .75rem; padding: .65rem; resize: vertical; }
+  .setup details { margin-bottom: 1rem; }
+  .setup summary { cursor: pointer; }
+  .setup li { margin-block: .25rem; }
+  .setup blockquote { margin: .75rem 0; padding-inline-start: .9rem; border-inline-start: 2px solid var(--line, #888); }
+  #outcome-prompt { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<main class="masthead setup">
   <h1>Set up your plan</h1>
-  <p>Paste this prompt into your coding agent and add a short description of your project.</p>
+  <label for="outcome">What are you trying to accomplish?</label>
+  <textarea id="outcome" rows="4"></textarea>
+  <details>
+    <summary>Example starting points</summary>
+    <ul id="examples">
+      <li><button type="button">Build an MVP for a neighborhood tool library.</button></li>
+      <li><button type="button">Add shared bookmarks so teammates can find useful links.</button></li>
+      <li><button type="button">Make search faster and improve results for misspelled terms.</button></li>
+      <li><button type="button">Rework the app architecture so background jobs can run independently.</button></li>
+      <li><button type="button">Move checkout to a new payments stack and reduce failed payments.</button></li>
+    </ul>
+  </details>
+  <p>Paste this prompt into your coding agent.</p>
   <blockquote>
-    Use the project-breakdown skill to plan this project. Execution Plan is already
+    Use the project-breakdown skill to plan this work.
+    <p id="outcome-prompt">Ask me what I want to accomplish and tailor the interview to my answer.</p>
+    Execution Plan is already
     waiting for an approved plan at <code>{{setup_url}}</code>. After I approve the
     outline, initialize it in <code>{{project_directory}}</code> with
     <code>execution-plan init --outline outline.json --no-serve</code> from that
@@ -18,6 +41,27 @@
   <p role="status">Waiting for an approved plan…</p>
 </main>
 <script>
+const outcome = document.getElementById('outcome');
+const outcomePrompt = document.getElementById('outcome-prompt');
+const examples = document.querySelectorAll('#examples button');
+const starters = [...examples].map(button => button.textContent);
+function updatePrompt() {
+  const description = outcome.value.trim();
+  outcomePrompt.textContent = description || 'Ask me what I want to accomplish and tailor the interview to my answer.';
+  for (const button of examples) {
+    button.disabled = Boolean(description) && !starters.includes(description);
+  }
+}
+for (const button of examples) {
+  button.addEventListener('click', () => {
+    outcome.value = button.textContent;
+    updatePrompt();
+    outcome.focus();
+  });
+}
+outcome.addEventListener('input', updatePrompt);
+window.addEventListener('pageshow', updatePrompt);
+
 async function checkPlan() {
   try {
     const response = await fetch('/api/setup');

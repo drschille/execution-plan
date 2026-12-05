@@ -15,8 +15,10 @@ brew install drschille/tap/execution-plan
 execution-plan init ./planning
 ```
 
-Open the loopback URL printed by the CLI. With no outline, the setup page
-provides a prompt for the installed project-breakdown skill that includes the
+Open the loopback URL printed by the CLI. With no outline, describe what you
+want to accomplish on the setup page or start from an editable example. The
+project-breakdown skill asks follow-up questions based on your goal and project
+context. The setup prompt includes your description, the
 plan directory and the running server's URL. After the agent initializes the
 approved outline, return to the same tab. It switches to the board automatically.
 Pass `--outline outline.json` to initialize an approved plan directly.
@@ -120,14 +122,18 @@ Add an optional `plan-config.json` next to `plan.json`. For example:
 }
 ```
 
-Start a custom layout by copying `dependency-graph.html`. Keep its element IDs,
-form fields, dialog elements, and Phosphor symbols, plus the links to
-`dependency-graph.css` and `dependency-graph.js`. The shared script binds to those
-elements. The service resolves the HTML and CSS overrides within the plan
-directory and serves them on the standard board routes. Omit either override
-to use the corresponding bundled asset. Only run layouts from repositories you
-trust, as the browser treats a layout as site code. Agent assignments are
-displayed on task cards, with task assignments taking precedence.
+`execution-plan init` copies `dependency-graph.html`, `dependency-graph.css`,
+and `dependency-graph.js` into the plan directory and preserves existing copies.
+Edit these files and refresh the board to see your changes. For each missing
+file, the server uses the bundled copy.
+
+The optional `layout` and `stylesheet` settings take precedence over the
+standard local HTML and CSS filenames. Their paths are relative to the plan
+directory. When editing the layout, keep the element IDs, form fields, dialogs,
+and Phosphor symbols used by the script, along with the links to the CSS and JS.
+Only serve plans from repositories you trust, since the browser runs their
+board code. Agent assignments are displayed on task cards, with task
+assignments taking precedence.
 
 The service accepts independent updates even when another client has saved a
 newer revision. A differing saved value for an edited field returns HTTP 409.

@@ -47,3 +47,10 @@ class CommandTest(unittest.TestCase):
             self.assertIn("execution-plan serve", result.stdout)
             self.assertTrue((directory / ".agents/skills/project-breakdown/SKILL.md").is_file())
             self.assertFalse((directory / "plan.json").exists())
+            for name in ("dependency-graph.html", "dependency-graph.css", "dependency-graph.js"):
+                self.assertEqual((directory / name).read_bytes(), (ROOT / name).read_bytes())
+            script = directory / "dependency-graph.js"
+            script.write_text("// Project-specific script")
+            result = self.command("init", str(directory), "--no-serve")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(script.read_text(), "// Project-specific script")

@@ -17,11 +17,14 @@ ASSET_DIR = Path(__file__).resolve().parent
 PROJECT_INFO = "execution-plan.json"
 PLAN_URL = "/api/plan"
 EVENTS_URL = "/api/plan/events"
+BOARD_ASSETS = {
+    "dependency-graph.html": "text/html",
+    "dependency-graph.css": "text/css",
+    "dependency-graph.js": "text/javascript",
+}
 FILES = {
-    "/": ("dependency-graph.html", "text/html"),
-    "/dependency-graph.html": ("dependency-graph.html", "text/html"),
-    "/dependency-graph.css": ("dependency-graph.css", "text/css"),
-    "/dependency-graph.js": ("dependency-graph.js", "text/javascript"),
+    **{f"/{name}": (name, kind) for name, kind in BOARD_ASSETS.items()},
+    "/": ("dependency-graph.html", BOARD_ASSETS["dependency-graph.html"]),
     "/PROJECT-OVERVIEW.md": ("PROJECT-OVERVIEW.md", "text/plain"),
 }
 DEFAULT_PROJECT = {"name": "Execution plan", "title": "Execution plan", "workspace": "", "description": ""}
@@ -134,6 +137,15 @@ class GraphHandler(BaseHTTPRequestHandler):
         self.error(403, "Use the loopback address printed by the launcher.")
         return False
 
+    def board_asset(self, filename, content_type):
+        override = {"text/html": "layout", "text/css": "stylesheet"}.get(content_type)
+        if self.server.repository and override:
+            settings, _ = load_config(self.root)
+            if override in settings:
+                return project_path(self.root, settings[override])
+        local = project_path(self.root, filename)
+        return local if local.is_file() else ASSET_DIR / filename
+
     def do_GET(self):
         if not self.valid_host():
             return
@@ -154,13 +166,8 @@ class GraphHandler(BaseHTTPRequestHandler):
                 self.json_response(200, project_info(self.root, self.server.repository))
             elif self.path in FILES:
                 filename, content_type = FILES[self.path]
-                directory = self.root if content_type == "text/plain" else ASSET_DIR
-                path = directory / filename
-                override = {"text/html": "layout", "text/css": "stylesheet"}.get(content_type)
-                if self.server.repository and override:
-                    settings, _ = load_config(self.root)
-                    if override in settings:
-                        path = project_path(self.root, settings[override])
+                path = (self.board_asset(filename, content_type) if filename in BOARD_ASSETS
+                        else self.root / filename)
                 if path.is_file():
                     self.respond(200, content_type, path.read_bytes())
                 else:

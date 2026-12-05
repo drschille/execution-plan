@@ -54,7 +54,8 @@ function buildBoard() {
     const number = element('span', 'wave-number', 'WAVE ' + String(index + 1).padStart(2, '0'));
     const count = element('span', 'wave-count', waveTasks.length + (waveTasks.length === 1 ? ' TASK' : ' TASKS'));
     heading.append(number, count, element('h3', '', title));
-    lane.append(heading);
+    const laneCards = element('div', 'lane-cards');
+    lane.append(heading, laneCards);
     waveTasks.forEach(task => {
       const [area, color] = areas[task.area];
       const card = element('article', 'card');
@@ -89,6 +90,7 @@ function buildBoard() {
         if (event.target === check || event.detail > 1) return;
         selected = selected === task.id ? undefined : task.id;
         render();
+        if (selected) showDetails(false);
       };
       card.ondblclick = event => {
         if (event.target === check) return;
@@ -102,7 +104,7 @@ function buildBoard() {
       if (task.agent) card.append(element('span', 'area', 'Agent: ' + task.agent));
       card.append(footer);
       cards.set(task.id, { card, button, status, statusLabel, branch, check });
-      lane.append(card);
+      laneCards.append(card);
     });
     board.append(lane);
   });
@@ -167,13 +169,9 @@ function render() {
   get('ready-count').textContent = ready + ' ready';
   get('selection').textContent = task ? task.id + ' · Amber shows prerequisites. Dashed lines show dependents.' : 'Select a task to trace its dependencies.';
   get('reset').disabled = get('details').disabled = !task;
-  get('selected-details').hidden = !task;
-  if (task) {
-    get('selected-context').textContent = taskContext(task);
-    get('selected-title').textContent = task.title;
-    get('selected-criteria').textContent = task.criteria;
-    get('selected-notes').textContent = task.notes;
-    get('selected-notes-section').hidden = !task.notes;
+  if (drawer.open) {
+    if (task) renderDetails(task);
+    else drawer.close();
   }
   drawEdges();
 }
@@ -183,12 +181,19 @@ const prerequisites = task => 'Prerequisites: ' + (task.requires.join(', ') || '
 let detailsTrigger;
 let editBase;
 let editConflict = false;
-function showDetails() {
+function showDetails(focusSheet = true) {
   const task = byId.get(selected);
-  if (!task || drawer.open || editor.open) return;
-  if (!detailsTrigger) detailsTrigger = document.activeElement;
-  renderDetails(task);
-  drawer.showModal();
+  if (!task || editor.open) return;
+  const trigger = document.activeElement;
+  if (!drawer.contains(trigger)) {
+    detailsTrigger = focusSheet && trigger === get('details') ? trigger : cards.get(selected).button;
+  }
+  if (!drawer.open) {
+    renderDetails(task);
+    drawer.show();
+    if (!focusSheet) detailsTrigger.focus({preventScroll: true});
+  }
+  if (focusSheet) get('close-details').focus({preventScroll: true});
 }
 
 function appendInlineMarkdown(node, text) {
@@ -228,6 +233,10 @@ function renderMarkdown(node, value) {
 }
 
 function renderDetails(task) {
+  if (drawer.dataset.task !== task.id) {
+    drawer.dataset.task = task.id;
+    drawer.scrollTop = 0;
+  }
   drawer.style.setProperty('--area', areas[task.area][1]);
   get('detail-context').textContent = taskContext(task);
   get('detail-title').textContent = task.title;
@@ -279,8 +288,15 @@ editor.addEventListener('cancel', event => {
 });
 drawer.addEventListener('close', () => {
   if (editor.open || drawer.open) return;
-  detailsTrigger?.focus();
+  if (document.activeElement === document.body || drawer.contains(document.activeElement)) {
+    (detailsTrigger?.isConnected ? detailsTrigger : get('track')).focus({preventScroll: true});
+  }
   detailsTrigger = undefined;
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.defaultPrevented || !drawer.open || document.querySelector('dialog:modal')) return;
+  event.preventDefault();
+  drawer.close();
 });
 function repositoryDraft() {
   return Object.fromEntries(Object.keys(repositoryEditFields).flatMap(key => {
@@ -404,10 +420,6 @@ function adoptPlan(plan) {
   }
   get('progress-panel').hidden = get('work-areas').hidden = false;
   render();
-  if (drawer.open) {
-    if (selected) renderDetails(byId.get(selected));
-    else drawer.close();
-  }
   refreshEditConflict();
   refreshImportAvailability();
 }
@@ -688,7 +700,7 @@ get('reset').onclick = () => {
   render();
   previous?.button.focus();
 };
-get('details').onclick = showDetails;
+get('details').onclick = () => showDetails();
 if (fromFile) {
   get('file-view').hidden = false;
 } else {

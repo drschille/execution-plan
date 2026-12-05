@@ -30,14 +30,6 @@
       <progress id="progress" aria-labelledby="progress-label" aria-describedby="summary"></progress>
       <div class="progress-counts"><p id="summary"></p><p id="ready-count"></p></div>
     </section>
-    <section class="selected-details" id="selected-details" aria-labelledby="selected-title" hidden>
-      <p class="eyebrow" id="selected-context"></p>
-      <h2 id="selected-title"></h2>
-      <div class="selected-fields">
-        <section><h3>Acceptance criteria</h3><p id="selected-criteria"></p></section>
-        <section id="selected-notes-section"><h3>Domain notes</h3><p id="selected-notes"></p></section>
-      </div>
-    </section>
   </div>
   <div id="work-areas" class="work-areas" hidden>
     <span class="legend-label" id="legend-label">Work areas</span>
@@ -59,7 +51,7 @@
       <button class="control" id="start-import" type="button" disabled>Import browser progress</button>
       <button class="control" id="reload" type="button">Reload plan</button>
       <button class="control" id="reset" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Reset selection</button>
-      <button class="control" id="details" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg>Task details</button>
+      <button class="control" id="details" type="button" aria-controls="drawer" disabled><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg>Task details</button>
     </div>
   </div>
   <p class="plan-message" id="plan-message" role="status">Loading plan…</p>
@@ -73,7 +65,7 @@
     <p class="dialog-context" id="detail-context"></p>
     <div class="dialog-actions">
       <button class="icon-button" id="start-edit" type="button" aria-label="Edit task" title="Edit task"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
-      <form method="dialog"><button class="icon-button" aria-label="Close" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
+      <form method="dialog"><button class="icon-button" id="close-details" aria-label="Close task details" title="Close task details" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form>
     </div>
   </div>
   <h2 id="detail-title"></h2>

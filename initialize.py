@@ -13,15 +13,15 @@ from urllib.request import urlopen
 
 from dependency_plan import PlanError, SCHEMA, _validate_rows, dump
 from repository_plan import PLAN_FILE, TASK_DIR, encode_details, json_bytes, validate_plan
-from serve import DEFAULT_PROJECT, PROJECT_INFO, unique_object
+from serve import ASSET_DIR, BOARD_ASSETS, DEFAULT_PROJECT, PROJECT_INFO, unique_object
 
 
 SNAPSHOT = "dependency-graph.sql"
 BUNDLED_SKILL = Path("skills/project-breakdown/SKILL.md")
 SKILL_PATH = Path(".agents") / BUNDLED_SKILL
-SKILL_RELEASE = "0.3.1"
+SKILL_RELEASE = "0.4.0"
 SKILL_URL = f"https://raw.githubusercontent.com/drschille/execution-plan/v{SKILL_RELEASE}/{BUNDLED_SKILL.as_posix()}"
-SKILL_SHA256 = "521e98dbc50c7614e721df75f80a08c866de9e801f0e89a983fa088ed3c90a09"
+SKILL_SHA256 = "928603e9c53069caa7b384fd15e28d01f61c5021ac7e61f5c2d40d1df032f63e"
 
 
 def check_text(value, field):
@@ -187,11 +187,28 @@ def rollback_initialization(created, directories):
             directory.rmdir()
 
 
+def install_board_assets(destination, created):
+    missing = [name for name in BOARD_ASSETS if not os.path.lexists(destination / name)]
+    if not missing:
+        return
+    with TemporaryDirectory(prefix=".initialize-board-", dir=destination) as temporary:
+        for name in missing:
+            staged = Path(temporary) / name
+            staged.write_bytes((ASSET_DIR / name).read_bytes())
+            target = destination / name
+            try:
+                os.link(staged, target)
+            except FileExistsError:
+                continue
+            created.append(target)
+
+
 def prepare_project(destination, release):
     destination.mkdir(parents=True, exist_ok=True)
     created, directories = [], []
     try:
         install_skill(destination, created, directories, release)
+        install_board_assets(destination, created)
     except (OSError, PlanError):
         rollback_initialization(created, directories)
         raise
@@ -258,6 +275,7 @@ def initialize_repository(source, destination, *, skill_release=None):
                 os.link(staged, target)
                 created.append(target)
             install_skill(destination, created, directories, skill_release)
+            install_board_assets(destination, created)
             os.link(staged_plan, destination / PLAN_FILE)
             created.append(destination / PLAN_FILE)
     except (OSError, PlanError) as error:

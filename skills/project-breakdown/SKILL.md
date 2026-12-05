@@ -1,31 +1,32 @@
 ---
 name: project-breakdown
-description: Use interactive questionnaires to interview the user about an app or software idea, define MVP boundaries and shared domain terminology, and turn the approved plan into an interactive HTML dependency graph with parallel execution waves. Use when the user wants to plan a software project, break down an app idea, or create a task dependency graph.
+description: Interview the user about a software outcome and turn the approved work into a dependency graph with parallel execution waves. Use to plan software projects, changes, and investigations, including work that combines several goals.
 ---
 
 # Project Breakdown & Dependency Graph Generator
 
-Break a rough software idea into tasks an AI coding agent can implement in one focused session. Follow these four phases in order. Wait for confirmation of the work areas before drafting tasks, and wait for explicit approval of the task plan before generating files.
+Break software work into tasks an AI coding agent can implement in one focused session. Follow these four phases in order. Wait for confirmation of the work areas before drafting tasks, and wait for explicit approval of the task plan before generating files.
 
-## Phase 1 — Interview and define the MVP
+## Phase 1 — Understand the outcome and define scope
 
-Read the user's initial description and any relevant project context. Prepare a questionnaire of 4–6 concise questions about the biggest unresolved decisions. Run one or two rounds and carry forward answers already given.
+Start with the user's description in the request or setup prompt. If the desired outcome is unclear, ask what they want to accomplish. Treat work labels as context and allow a plan to combine goals, such as migrating checkout while reducing failed payments.
+
+- **Outcome** — What should be possible or better when the work is done? An investigation may end with evidence and a decision.
+- **Starting point** — What already exists that the work should build on? For existing projects, inspect relevant code, documentation, configuration, and tests before asking questions the repository can answer.
+- **Boundaries** — What can change, and what needs to keep working? Include compatibility, dependencies, and transition constraints when they affect scope or sequencing.
+- **Evidence** — How will we know the work succeeded? Use checks suited to the goal, such as a working user journey, a regression test, a performance target, or evidence for a decision.
+
+Use these prompts to identify gaps in the request and available project context. Ask only unresolved questions whose answers would change the scope, tasks, sequencing, or acceptance criteria. Carry forward answers already given. If the goal involves a risky transition, establish how to validate each stage and recover from a failed cutover.
 
 The assistant in the user's active chat owns the interview. It must open each questionnaire directly in that chat and receive the answers there. Never delegate questionnaire delivery or answer collection to a subagent, background task, or separate chat.
 
-Use a foreground interactive user-input tool when available. Prefer a blocking questionnaire tool in modes that provide one. If the tool returns immediately, keep the current turn active and wait for the user's reply before sending a final response, opening another batch, or moving to the next phase. Group related questions within the tool's limit and wait for each batch before opening the next. Offer 2–3 concrete, project-specific suggested answers per question, within the tool's limits. Put a recommendation first when the context supports one. End each question with the tool's built-in custom or free-text option so the user can give a different answer, elaborate on a suggestion, or add context. When the tool already provides free text, leave it to the tool and mention in the question that the user can use it to add context. If the interactive tool cannot accept a custom response, use the chat fallback for that question.
+Use a foreground interactive user-input tool when available. Prefer a blocking questionnaire tool in modes that provide one. If the tool returns immediately, keep the current turn active and wait for the user's reply before sending a final response, opening another batch, or moving to the next phase. Group related questions within the tool's limit and wait for each batch before opening the next. Use free text for open-ended questions. When there are concrete alternatives, offer 2–3 project-specific choices, with a recommendation first when supported by the context. Preserve a free-text answer in either case, using the chat fallback if the tool cannot accept one.
 
-In a chat questionnaire, list the suggested choices first and end each question with “Custom — give your own answer or add context to a choice.”
+In a chat questionnaire, when suggesting choices, invite the user to give their own answer or add context.
 
 If the current chat cannot open and keep an interactive questionnaire available for the user to answer, post the unanswered questions as a single numbered questionnaire in that chat and resume when the user replies. Carry forward any answers already collected.
 
-Collect the answers before proposing work areas. Use a second questionnaire only if the first leaves material gaps across these topics:
-
-- Target audience, core value, and primary user flow.
-- Client framework, backend, database, file storage, hosting, and third-party APIs.
-- MVP scope and deferred features. Challenge nice-to-haves, complex authentication providers, and premature optimization unless they serve an essential release need.
-- Screens, navigation, and relevant UI states, including handling background jobs and choosing between streaming and polling where applicable.
-- Domain terminology. Identify ambiguous or overlapping terms, agree on exact definitions, and use the agreed terms throughout the plan.
+Collect the answers before proposing work areas. Use a second questionnaire only if material gaps remain in the outcome, scope, constraints, or evidence of success. Clarify ambiguous domain terms and use the agreed definitions throughout the plan.
 
 ## Phase 2 — Confirm work areas
 
@@ -37,7 +38,7 @@ Present a text outline grouped into numbered waves. Give each task an ID, title,
 
 Size each task for one focused session, such as a single screen, API contract, or data model. Split tasks that exceed that boundary regardless of their scope label. Check that IDs are unique, prerequisite IDs exist, and every prerequisite is in a strictly earlier wave. Tasks in the same wave must be independent.
 
-Ask the user whether any tasks need splitting, can be removed, or leave screens or components uncovered. Revise the outline until the user explicitly approves it.
+Check that the tasks cover the agreed outcome, including compatibility, regression checks, or transition checkpoints where relevant. Ask the user whether any tasks need splitting, can be removed, or leave gaps. Revise the outline until the user explicitly approves it.
 
 ## Phase 4 — Generate and check the graph
 
@@ -51,14 +52,14 @@ Resolve the command using the Bash bootstrap below. Save the code as a temporary
 #!/usr/bin/env bash
 set -euo pipefail
 
-version=0.3.1
+version=0.4.0
 base="https://github.com/drschille/execution-plan/releases/download/v$version"
 prefix="execution-plan-$version"
 
 if command -v execution-plan >/dev/null 2>&1; then
   installed=$(execution-plan --version 2>/dev/null || true)
   case "$installed" in
-    "execution-plan 0.3."*) exec execution-plan "$@" ;;
+    "execution-plan 0.4."*) exec execution-plan "$@" ;;
   esac
 fi
 
@@ -128,7 +129,7 @@ exec "$cached/execution-plan" "$@"
 
    ```json
    {
-     "project": {"name": "Example project", "title": "MVP execution plan"},
+     "project": {"name": "Example project", "title": "Health endpoint execution plan"},
      "areas": [{"label": "Backend", "color": "#60A5FA"}],
      "waves": ["Foundations"],
      "tasks": [

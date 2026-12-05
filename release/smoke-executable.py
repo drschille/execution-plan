@@ -45,8 +45,13 @@ def main():
                 ("/", b"dependency-graph.js"), ("/dependency-graph.css", b".masthead"),
                 ("/dependency-graph.js", b"buildBoard"),
             ):
+                asset = project / (path.lstrip("/") or "dependency-graph.html")
+                original = asset.read_bytes()
+                assert marker in original, asset
+                edited = original + b"\n<!-- Local edit -->" if path == "/" else original + b"\n/* Local edit */"
+                asset.write_bytes(edited)
                 with urlopen(url + path, timeout=10) as response:
-                    assert marker in response.read(), path
+                    assert response.read() == edited, path
             with urlopen(url + "/api/plan", timeout=10) as response:
                 saved = json.load(response)
             assert saved["format"] == "repository" and len(saved["tasks"]) == 5
