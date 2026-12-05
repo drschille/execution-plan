@@ -18,7 +18,9 @@ execution-plan init ./planning
 Open the loopback URL printed by the CLI. With no outline, describe what you
 want to accomplish on the setup page or start from an editable example. The
 project-breakdown skill asks follow-up questions based on your goal and project
-context. The setup prompt includes your description, the
+context. To revise a saved plan, name it or give its path. The skill reviews
+the proposed changes with you and preserves IDs and completion for retained
+tasks. The setup prompt includes your description, the
 plan directory and the running server's URL. After the agent initializes the
 approved outline, return to the same tab. It switches to the board automatically.
 Pass `--outline outline.json` to initialize an approved plan directly.
@@ -122,10 +124,20 @@ Add an optional `plan-config.json` next to `plan.json`. For example:
 }
 ```
 
-`execution-plan init` copies `dependency-graph.html`, `dependency-graph.css`,
-and `dependency-graph.js` into the plan directory and preserves existing copies.
-Edit these files and refresh the board to see your changes. For each missing
-file, the server uses the bundled copy.
+Keep multiple plans in named folders such as `plans/checkout` and
+`plans/search`. Initialize a named plan with
+`execution-plan init ./plans/checkout --outline outline.json --no-serve`.
+Run `execution-plan serve .` from the project root to open the only plan
+automatically or choose from a list when there are multiple plans. To open a
+specific plan directly, run `execution-plan serve ./plans/checkout`.
+
+`execution-plan init` places `dependency-graph.html`, `dependency-graph.css`,
+and `dependency-graph.js` in the shared `plans/` folder for this layout.
+Standalone plans keep their files beside the plan. Initialization preserves
+existing files. The server looks for shared files first, then files beside
+the selected plan, then the bundled defaults. Edit the files and refresh the
+board to see your changes. Custom scripts should use relative URLs such as
+`api/plan` so requests stay scoped to the selected plan.
 
 The optional `layout` and `stylesheet` settings take precedence over the
 standard local HTML and CSS filenames. Their paths are relative to the plan

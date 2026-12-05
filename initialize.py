@@ -13,15 +13,18 @@ from urllib.request import urlopen
 
 from dependency_plan import PlanError, SCHEMA, _validate_rows, dump
 from repository_plan import PLAN_FILE, TASK_DIR, encode_details, json_bytes, validate_plan
-from serve import ASSET_DIR, BOARD_ASSETS, DEFAULT_PROJECT, PROJECT_INFO, unique_object
+from serve import (
+    ASSET_DIR, BOARD_ASSETS, DEFAULT_PROJECT, PLANS_DIR, PROJECT_INFO,
+    has_plan, shared_board_directory, unique_object,
+)
 
 
 SNAPSHOT = "dependency-graph.sql"
 BUNDLED_SKILL = Path("skills/project-breakdown/SKILL.md")
 SKILL_PATH = Path(".agents") / BUNDLED_SKILL
-SKILL_RELEASE = "0.4.0"
+SKILL_RELEASE = "0.5.0"
 SKILL_URL = f"https://raw.githubusercontent.com/drschille/execution-plan/v{SKILL_RELEASE}/{BUNDLED_SKILL.as_posix()}"
-SKILL_SHA256 = "928603e9c53069caa7b384fd15e28d01f61c5021ac7e61f5c2d40d1df032f63e"
+SKILL_SHA256 = "de7e587f06d3071edaf144108235a1a16d61bdf4dbb9e8b7a39d0a324c2b2d81"
 
 
 def check_text(value, field):
@@ -207,8 +210,16 @@ def prepare_project(destination, release):
     destination.mkdir(parents=True, exist_ok=True)
     created, directories = [], []
     try:
+        if (destination / ".git").exists() and not has_plan(destination):
+            collection = destination / PLANS_DIR
+            try:
+                collection.mkdir()
+                directories.append(collection)
+            except FileExistsError:
+                if collection.is_symlink() or not collection.is_dir():
+                    raise PlanError("The plans directory must be inside the project.")
         install_skill(destination, created, directories, release)
-        install_board_assets(destination, created)
+        install_board_assets(shared_board_directory(destination.resolve()), created)
     except (OSError, PlanError):
         rollback_initialization(created, directories)
         raise
@@ -275,7 +286,7 @@ def initialize_repository(source, destination, *, skill_release=None):
                 os.link(staged, target)
                 created.append(target)
             install_skill(destination, created, directories, skill_release)
-            install_board_assets(destination, created)
+            install_board_assets(shared_board_directory(destination.resolve(), standalone=True), created)
             os.link(staged_plan, destination / PLAN_FILE)
             created.append(destination / PLAN_FILE)
     except (OSError, PlanError) as error:

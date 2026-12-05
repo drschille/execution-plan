@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up Execution Plan</title>
-<link rel="stylesheet" href="/dependency-graph.css">
+<link rel="stylesheet" href="dependency-graph.css">
 <style>
   .setup { max-width: 48rem; padding: 1.5rem; margin-inline: auto; }
   .setup textarea { display: block; width: 100%; margin: .4rem 0 .75rem; padding: .65rem; resize: vertical; }
@@ -34,8 +34,8 @@
     Execution Plan is already
     waiting for an approved plan at <code>{{setup_url}}</code>. After I approve the
     outline, initialize it in <code>{{project_directory}}</code> with
-    <code>execution-plan init --outline outline.json --no-serve</code> from that
-    directory. Keep the existing server running and send me back to the same URL.
+    <code>execution-plan init {{plan_argument}} --outline outline.json --no-serve</code>.
+    Keep the existing server running and send me back to the same URL.
   </blockquote>
   <p>This page will switch to the board automatically when the plan is ready.</p>
   <p role="status">Waiting for an approved plan…</p>
@@ -64,7 +64,7 @@ window.addEventListener('pageshow', updatePrompt);
 
 async function checkPlan() {
   try {
-    const response = await fetch('/api/setup');
+    const response = await fetch('api/setup');
     if (response.ok && (await response.json()).ready) {
       location.reload();
       return;

@@ -426,7 +426,7 @@ function adoptPlan(plan) {
 
 async function loadProject() {
   try {
-    const response = await fetch('/api/project');
+    const response = await fetch('api/project');
     if (!response.ok) return;
     const project = await response.json();
     document.title = project.title;
@@ -446,7 +446,7 @@ async function loadProject() {
 }
 
 async function requestPlan(options) {
-  const response = await fetch('/api/plan', options);
+  const response = await fetch('api/plan', options);
   const result = await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
   return result;
@@ -674,7 +674,7 @@ async function refreshLivePlan() {
 }
 
 function connectLivePlan() {
-  const stream = new EventSource('/api/plan/events');
+  const stream = new EventSource('api/plan/events');
   stream.addEventListener('revision', () => {
     liveConnected = snapshotAvailable = true;
     refreshPending = true;

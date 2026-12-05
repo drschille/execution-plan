@@ -6,8 +6,10 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import shlex
 import sqlite3
-from threading import Condition, Thread
+from threading import Condition, Lock, Thread
+from urllib.parse import quote, unquote
 
 from dependency_plan import PlanError, StalePlan, read_plan, update_plan
 from repository_plan import PLAN_FILE, load_config, load_repository, project_path, save_repository, unique_object
@@ -29,6 +31,20 @@ FILES = {
 }
 DEFAULT_PROJECT = {"name": "Execution plan", "title": "Execution plan", "workspace": "", "description": ""}
 MAX_BODY = 4 * 1024 * 1024
+PLANS_DIR = "plans"
+SNAPSHOT_FILE = "dependency-graph.sql"
+
+
+def has_plan(directory):
+    return any((directory / name).is_file() for name in (PLAN_FILE, SNAPSHOT_FILE))
+
+
+def shared_board_directory(directory, *, standalone=False):
+    if directory.parent.name == PLANS_DIR:
+        return directory.parent
+    if not standalone and not has_plan(directory) and (directory / PLANS_DIR).is_dir():
+        return project_path(directory, PLANS_DIR)
+    return directory
 
 
 class PlanWatcher:
@@ -139,33 +155,85 @@ class GraphHandler(BaseHTTPRequestHandler):
 
     def board_asset(self, filename, content_type):
         override = {"text/html": "layout", "text/css": "stylesheet"}.get(content_type)
-        if self.server.repository and override:
+        if self.plan and self.plan.repository and override:
             settings, _ = load_config(self.root)
             if override in settings:
                 return project_path(self.root, settings[override])
+        shared = project_path(shared_board_directory(self.root), filename)
+        if shared.is_file():
+            return shared
         local = project_path(self.root, filename)
         return local if local.is_file() else ASSET_DIR / filename
 
+    def select_plan(self):
+        self.plan = self.server.plan
+        self.route = self.path
+        if self.path.startswith("/plans/"):
+            name, separator, route = self.path.removeprefix("/plans/").partition("/")
+            self.plan = self.server.child_plan(unquote(name))
+            if self.plan is None:
+                self.error(404, "This plan is unavailable.")
+                return False
+            if not separator:
+                self.redirect(self.path + "/")
+                return False
+            self.root = self.plan.root
+            self.route = "/" + route
+        return True
+
+    def redirect(self, location):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def show_plan_picker(self, children):
+        links = "".join(
+            f'<li><a href="/plans/{quote(name, safe="")}/">{escape(name)}</a></li>'
+            for name in children
+        )
+        self.respond(200, "text/html", (
+            '<!doctype html><html lang="en"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>Select a plan</title><link rel="stylesheet" href="/dependency-graph.css">'
+            '<main class="plan-picker"><h1>Select a plan</h1><ul>'
+            + links + '</ul></main></html>'
+        ).encode("utf-8"))
+
     def do_GET(self):
-        if not self.valid_host():
+        if not self.valid_host() or not self.select_plan():
             return
-        if self.path == EVENTS_URL:
+        if self.route == EVENTS_URL:
             self.stream_plan()
             return
         try:
-            if self.path == "/api/setup":
-                self.json_response(200, {"ready": self.server.ready()})
-            elif self.path in ("/", "/dependency-graph.html") and self.server.waiting and not self.server.ready():
+            landing = self.route in ("/", "/dependency-graph.html")
+            setup = self.route == "/api/setup"
+            children = self.server.children() if (
+                (landing or setup) and self.plan is self.server.plan and self.plan.waiting
+            ) else {}
+            if self.route == "/api/setup":
+                self.json_response(200, {"ready": bool(children) or self.plan.ready()})
+            elif landing and children and not self.plan.ready():
+                if len(children) == 1:
+                    self.redirect(f'/plans/{quote(next(iter(children)), safe="")}/')
+                else:
+                    self.show_plan_picker(children)
+            elif landing and self.plan.waiting and not self.plan.ready():
                 page = (ASSET_DIR / "setup.html").read_text(encoding="utf-8")
+                directory = self.server.collection
+                destination = directory / "main" if directory.is_dir() and not directory.is_symlink() else self.root
                 page = page.replace("{{setup_url}}", f"http://{self.expected_host}/")
-                page = page.replace("{{project_directory}}", escape(str(self.root)))
+                page = page.replace("{{project_directory}}", escape(str(destination)))
+                page = page.replace("{{plan_argument}}", escape(shlex.quote(str(destination))))
                 self.respond(200, "text/html", page.encode())
-            elif self.path == PLAN_URL:
-                self.json_response(200, self.server.read())
-            elif self.path == "/api/project":
-                self.json_response(200, project_info(self.root, self.server.repository))
-            elif self.path in FILES:
-                filename, content_type = FILES[self.path]
+            elif self.route == PLAN_URL:
+                self.json_response(200, self.plan.read())
+            elif self.route == "/api/project":
+                self.json_response(200, project_info(self.root, self.plan.repository))
+            elif self.route in FILES:
+                filename, content_type = FILES[self.route]
                 path = (self.board_asset(filename, content_type) if filename in BOARD_ASSETS
                         else self.root / filename)
                 if path.is_file():
@@ -190,7 +258,7 @@ class GraphHandler(BaseHTTPRequestHandler):
             sequence = 0
             self.wfile.write(b"retry: 750\n\n")
             while True:
-                sequence, observation = self.server.plan_watcher.next(sequence)
+                sequence, observation = self.plan.watcher.next(sequence)
                 if sequence is None:
                     return
                 if observation:
@@ -204,9 +272,9 @@ class GraphHandler(BaseHTTPRequestHandler):
             return
 
     def do_POST(self):
-        if not self.valid_host():
+        if not self.valid_host() or not self.select_plan():
             return
-        if self.path != PLAN_URL:
+        if self.route != PLAN_URL:
             self.error(404, "This route is unavailable.")
             return
         if self.headers.get_all("Origin") != [f"http://{self.expected_host}"]:
@@ -232,7 +300,7 @@ class GraphHandler(BaseHTTPRequestHandler):
             self.error(400, "The request body is not valid JSON.")
             return
         try:
-            if self.server.repository:
+            if self.plan.repository:
                 if not isinstance(request, dict) or request.keys() != {"revision", "task_id", "base", "changes"}:
                     raise PlanError("Supply a revision, task ID, base values, and changed values.")
                 plan = save_repository(
@@ -252,14 +320,13 @@ class GraphHandler(BaseHTTPRequestHandler):
             self.error(500, "Could not save the project plan. Check the launcher output.")
 
 
-class GraphServer(ThreadingHTTPServer):
-    def __init__(self, root, port):
-        super().__init__(("127.0.0.1", port), partial(GraphHandler, root=root))
+class PlanState:
+    def __init__(self, root):
         self.root = root
-        self.snapshot = root / "dependency-graph.sql"
+        self.snapshot = root / SNAPSHOT_FILE
         self.repository_at_start = self.has_repository()
         self.waiting = not (self.repository_at_start or self.snapshot.exists())
-        self.plan_watcher = PlanWatcher(
+        self.watcher = PlanWatcher(
             self.read, None if self.repository_at_start or self.waiting else self.snapshot
         )
 
@@ -283,9 +350,48 @@ class GraphServer(ThreadingHTTPServer):
             return False
         return True
 
+
+class GraphServer(ThreadingHTTPServer):
+    def __init__(self, root, port):
+        super().__init__(("127.0.0.1", port), partial(GraphHandler, root=root))
+        self.plan = PlanState(root)
+        self.child_states = {}
+        self.child_lock = Lock()
+
+    @property
+    def collection(self):
+        root = self.plan.root
+        return root if root.name == PLANS_DIR else root / PLANS_DIR
+
+    def children(self):
+        collection = self.collection
+        if collection.is_symlink() or not collection.is_dir():
+            return {}
+        return {
+            path.name: path for path in sorted(collection.iterdir())
+            if path.is_dir() and not path.is_symlink() and has_plan(path)
+        }
+
+    def child_plan(self, name):
+        path = self.children().get(name)
+        if path is None:
+            return None
+        with self.child_lock:
+            state = self.child_states.get(path)
+            if state is None:
+                state = self.child_states[path] = PlanState(path)
+            return state
+
+    def read(self):
+        return self.plan.read()
+
     def server_close(self):
-        if hasattr(self, "plan_watcher"):
-            self.plan_watcher.close()
+        if hasattr(self, "plan"):
+            self.plan.watcher.close()
+        if hasattr(self, "child_lock"):
+            with self.child_lock:
+                for state in self.child_states.values():
+                    state.watcher.close()
         super().server_close()
 
 

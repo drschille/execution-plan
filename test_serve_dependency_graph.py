@@ -37,7 +37,7 @@ class GraphApiTest(unittest.TestCase):
             connection.request(method, path, body, headers or {})
             response = connection.getresponse()
             payload = response.read()
-            if response.getheader("Content-Type").startswith("application/json"):
+            if response.getheader("Content-Type", "").startswith("application/json"):
                 payload = json.loads(payload)
             return response.status, payload
         finally:
@@ -251,6 +251,54 @@ if __name__ == "__main__":
 
 class SetupApiTest(unittest.TestCase):
     request = GraphApiTest.request
+
+    def test_project_routes_each_plan_and_uses_shared_assets(self):
+        example = Path(__file__).parent / "examples/community-garden.json"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            collection = root / "plans"
+            first = collection / "first"
+            second = collection / "second plan"
+            initialize_repository(example, first)
+            shared_script = collection / "dependency-graph.js"
+            shared_script.write_text("// Shared board script")
+            self.assertFalse((first / shared_script.name).exists())
+            with graph_server(root, 0) as server:
+                self.port = server.server_port
+                worker = Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    self.assertEqual(self.request("GET", "/")[0], 302)
+                    initialize_repository(example, second)
+                    self.assertFalse((second / shared_script.name).exists())
+                    with self.subTest("picker links to both plans"):
+                        status, page = self.request("GET", "/")
+                        self.assertEqual(status, 200)
+                        self.assertIn(b"Select a plan", page)
+                        self.assertIn(b'href="/plans/first/"', page)
+                        self.assertIn(b'href="/plans/second%20plan/"', page)
+                    for prefix in ("/plans/first", "/plans/second%20plan"):
+                        self.assertEqual(self.request("GET", prefix)[0], 302)
+                        self.assertIn(b"dependency-graph.js", self.request("GET", prefix + "/")[1])
+                        self.assertEqual(
+                            self.request("GET", prefix + "/dependency-graph.js"),
+                            (200, b"// Shared board script"),
+                        )
+                    prefix = "/plans/first"
+                    before = self.request("GET", prefix + PLAN_URL)[1]
+                    headers = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{self.port}"}
+                    update = {
+                        "revision": before["revision"], "task_id": "G1",
+                        "base": {"complete": False}, "changes": {"complete": True},
+                    }
+                    status, saved = self.request("POST", prefix + PLAN_URL, json.dumps(update), headers)
+                    self.assertEqual(status, 200)
+                    self.assertTrue(next(task["complete"] for task in saved["tasks"] if task["id"] == "G1"))
+                    self.assertEqual(self.request("GET", "/plans/second%20plan" + PLAN_URL), (200, before))
+                    self.assertEqual(self.request("GET", "/plans/%2e%2e" + PLAN_URL)[0], 404)
+                finally:
+                    server.shutdown()
+                    worker.join()
 
     def test_setup_transitions_to_plan_on_loopback(self):
         with tempfile.TemporaryDirectory() as temporary:

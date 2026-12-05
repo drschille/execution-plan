@@ -1,6 +1,6 @@
 ---
 name: project-breakdown
-description: Interview the user about a software outcome and turn the approved work into a dependency graph with parallel execution waves. Use to plan software projects, changes, and investigations, including work that combines several goals.
+description: Interview the user about a software outcome and create or revise an execution plan with parallel dependency waves. Use to plan software projects, changes, and investigations, including work that combines several goals.
 ---
 
 # Project Breakdown & Dependency Graph Generator
@@ -10,6 +10,11 @@ Break software work into tasks an AI coding agent can implement in one focused s
 ## Phase 1 — Understand the outcome and define scope
 
 Start with the user's description in the request or setup prompt. If the desired outcome is unclear, ask what they want to accomplish. Treat work labels as context and allow a plan to combine goals, such as migrating checkout while reducing failed payments.
+
+Distinguish the work being planned from the plan document. Improving an existing feature can call for a new plan, and an existing plan can be revised before implementation starts.
+
+- **Revise a plan** when the user asks to change, extend, or rework an existing plan. Use the named plan or path if it identifies one plan. Otherwise inspect saved plans in the current project, including the root and named folders under `plans/`, and use conversation context to identify the target. If several plans fit, ask which to revise. If the requested plan is missing, ask for its location or whether to create one. Read the selected plan, its task details, and current progress before proposing changes.
+- **Create a plan** when the user asks for a new plan or asks to plan work with no relevant saved plan. Use their chosen location, or a new named folder under `plans/`. When the request leaves open whether to revise a relevant saved plan or create a new one, ask before proceeding.
 
 - **Outcome** — What should be possible or better when the work is done? An investigation may end with evidence and a decision.
 - **Starting point** — What already exists that the work should build on? For existing projects, inspect relevant code, documentation, configuration, and tests before asking questions the repository can answer.
@@ -32,19 +37,31 @@ Collect the answers before proposing work areas. Use a second questionnaire only
 
 Propose distinct work areas and their repository boundaries where relevant. Shared Domain Contracts, Backend API, Client, and Infrastructure are examples. Ask the user to confirm or adjust the areas before drafting tasks.
 
+For a revision, use the existing work areas as the baseline. Review any proposed changes to those areas.
+
 ## Phase 3 — Review tasks and execution waves
 
-Present a text outline grouped into numbered waves. Give each task an ID, title, short description, work area, estimated scope (Small, Medium, or Large), and prerequisite task IDs (None for Wave 1). Draft each description yourself from the planning conversation and agreed scope. Explain the work and its boundaries in one or two sentences and include it in the outline for review. Prepare verifiable acceptance criteria and relevant domain notes for each task.
+Present a text outline grouped into numbered waves. Give each task an ID, title, short description, work area, estimated scope (Small, Medium, or Large), and prerequisite task IDs (None for Wave 1). For new or changed work, draft the description from the planning conversation and agreed scope. Explain the work and its boundaries in one or two sentences and include it in the outline for review. Prepare verifiable acceptance criteria and relevant domain notes.
 
 Size each task for one focused session, such as a single screen, API contract, or data model. Split tasks that exceed that boundary regardless of their scope label. Check that IDs are unique, prerequisite IDs exist, and every prerequisite is in a strictly earlier wave. Tasks in the same wave must be independent.
 
 Check that the tasks cover the agreed outcome, including compatibility, regression checks, or transition checkpoints where relevant. Ask the user whether any tasks need splitting, can be removed, or leave gaps. Revise the outline until the user explicitly approves it.
 
+For a revision, show the plan path and the proposed changes. Identify which tasks are added, edited, moved, or removed, including dependency changes and any effect on progress. Keep IDs and completion status for retained tasks that represent the same work. Use fresh IDs and start incomplete for genuinely new work. When a split or replacement makes the mapping unclear, agree on which work carries forward before applying the revision.
+
 ## Phase 4 — Generate and check the graph
 
-### Repository plan with Execution Plan
+### Apply an approved revision
 
-Use this path by default so approved projects can track implementation progress. Use the standalone HTML path when the user explicitly requests a static graph. After outline approval, use the project's chosen plan directory when available. Keep the planner runtime separate from the target project.
+Apply the approved changes in place. For a repository plan, update its existing `plan.json` and the affected `tasks/<id>.md` files. Keep the existing plan settings, task IDs, and Markdown for untouched tasks. Reserve plan initialization for new plans.
+
+Before writing, re-read the current plan and affected files. Carry forward progress updates saved during review. If overlapping edits change the proposed revision, reconcile them with the user before applying it. To publish structural changes, write new task details before adding their references to `plan.json`, and remove task detail files only after removing their references. Remove details only if the approved revision calls for their deletion. For a legacy SQL plan or explicitly standalone board, apply the same review and preservation rules using its existing format.
+
+Validate the saved plan with the planner's reader or running board. Check that task details resolve, dependencies point to earlier waves, and retained tasks have their latest completion states. Link the revised plan and summarize what changed.
+
+### Create a repository plan with Execution Plan
+
+Use this path by default for a new plan so the project can track implementation progress. Use the standalone HTML path when the user explicitly requests a static graph. After approval, initialize the chosen directory or a new named folder under `plans/`. Keep the planner runtime separate from the target project.
 
 Resolve the command using the Bash bootstrap below. Save the code as a temporary script outside the project and invoke it as `bash <bootstrap> <execution-plan arguments>`. Use it first with `--version` before creating project files. It reuses a compatible installed CLI, uses a verified user-local cache, or fetches the pinned release. Ask the user to run the printed Homebrew command if a Mac has neither the CLI nor Python 3.12 or newer.
 
@@ -52,14 +69,14 @@ Resolve the command using the Bash bootstrap below. Save the code as a temporary
 #!/usr/bin/env bash
 set -euo pipefail
 
-version=0.4.0
+version=0.5.0
 base="https://github.com/drschille/execution-plan/releases/download/v$version"
 prefix="execution-plan-$version"
 
 if command -v execution-plan >/dev/null 2>&1; then
   installed=$(execution-plan --version 2>/dev/null || true)
   case "$installed" in
-    "execution-plan 0.4."*) exec execution-plan "$@" ;;
+    "execution-plan 0.5."*) exec execution-plan "$@" ;;
   esac
 fi
 

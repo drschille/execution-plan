@@ -37,6 +37,10 @@ button:disabled { cursor: default; }
 .overview:hover { text-decoration: underline; }
 .hero { padding-block: clamp(1.25rem, 2.4vw, 2.5rem); }
 .hero-intro { min-width: 0; }
+.plan-picker { max-width: 38rem; margin-inline: auto; padding: 2rem var(--gutter); }
+.plan-picker ul { list-style: none; margin: 1.25rem 0 0; padding: 0; }
+.plan-picker li + li { margin-top: .5rem; }
+.plan-picker a { display: block; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--panel); overflow-wrap: anywhere; }
 .eyebrow { color: var(--accent); font: 600 .69rem/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
 h1 { margin-block: .35rem .5rem; font-size: clamp(2rem, 3.1vw, 2.75rem); font-weight: 650; line-height: 1.06; letter-spacing: -.045em; }
 .description, #selection, .state, .complete { color: var(--muted); }

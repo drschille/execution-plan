@@ -54,3 +54,13 @@ class CommandTest(unittest.TestCase):
             result = self.command("init", str(directory), "--no-serve")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(script.read_text(), "// Project-specific script")
+
+    def test_prepare_repository_root_uses_shared_plans_directory(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / ".git").mkdir()
+            result = self.command("init", str(root), "--no-serve")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for name in ("dependency-graph.html", "dependency-graph.css", "dependency-graph.js"):
+                self.assertEqual((root / "plans" / name).read_bytes(), (ROOT / name).read_bytes())
+                self.assertFalse((root / name).exists())
