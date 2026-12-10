@@ -206,6 +206,49 @@ def install_board_assets(destination, created):
             created.append(target)
 
 
+def update_board_assets(directory):
+    """Replace the standard board assets in an existing plan installation."""
+    try:
+        root = Path(directory).resolve(strict=True)
+    except OSError as error:
+        raise PlanError(f"Could not find a plan in {directory}.") from error
+    if not root.is_dir():
+        raise PlanError(f"Could not find a plan in {directory}.")
+
+    if has_plan(root):
+        destination = shared_board_directory(root)
+    elif root.name == PLANS_DIR:
+        destination = root
+    elif (root / PLANS_DIR).is_dir():
+        destination = root / PLANS_DIR
+    else:
+        raise PlanError(f"Could not find a plan in {directory}.")
+
+    if destination.is_symlink():
+        raise PlanError("The board asset directory must be inside the project.")
+    destination = destination.resolve(strict=True)
+    if not destination.is_dir() or (
+        not has_plan(destination)
+        and not any(
+            child.is_dir() and not child.is_symlink() and has_plan(child)
+            for child in destination.iterdir()
+        )
+    ):
+        raise PlanError(f"Could not find a plan in {directory}.")
+    for name in BOARD_ASSETS:
+        target = destination / name
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise PlanError(f"Cannot update board asset {target}.")
+
+    with TemporaryDirectory(prefix=".update-board-", dir=destination) as temporary:
+        stage = Path(temporary)
+        for name in BOARD_ASSETS:
+            (stage / name).write_bytes((ASSET_DIR / name).read_bytes())
+        for name in BOARD_ASSETS:
+            os.replace(stage / name, destination / name)
+    return destination
+
+
 def prepare_project(destination, release):
     destination.mkdir(parents=True, exist_ok=True)
     created, directories = [], []

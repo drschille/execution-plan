@@ -26,6 +26,9 @@ plan directory and the running server's URL. After the agent initializes the
 approved outline, return to the same tab. It switches to the board automatically.
 Pass `--outline outline.json` to initialize an approved plan directly.
 Use `execution-plan serve ./planning` to reopen it.
+After upgrading the CLI, run `execution-plan update ./planning` to refresh the
+board HTML, JavaScript, and CSS in an existing plan. The directory can be a
+standalone plan, a named plan under `plans/`, or the project root.
 
 On Linux x86-64, unpack the matching executable archive from
 [GitHub Releases](https://github.com/drschille/execution-plan/releases) after
@@ -159,6 +162,8 @@ Run `python3 execution_plan_cli.py --version` to check the CLI version.
 Use `python3 execution_plan_cli.py init /path/to/plan --outline outline.json`
 to initialize a plan and start its foreground loopback server. Omit the outline to install the skill and open a setup page, or serve the existing plan if present. Both `init` and `serve` open the default browser. Use `--no-open` to keep the server running without opening a browser, `--no-serve` with `init` to prepare files and exit, or `--port` to change the port. Use `python3 execution_plan_cli.py serve /path/to/plan` to start the server separately. The CLI returns 0 on success, 1 for an operational error such
 as an invalid outline or existing plan, and 2 for invalid command syntax.
+Run `python3 execution_plan_cli.py update /path/to/plan` to refresh its standard
+HTML, JavaScript, and CSS files.
 
 ## Build a development executable
 

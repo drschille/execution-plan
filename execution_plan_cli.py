@@ -8,11 +8,11 @@ import sys
 import webbrowser
 
 from dependency_plan import PlanError
-from initialize import initialize_repository, prepare_project
+from initialize import initialize_repository, prepare_project, update_board_assets
 from serve import graph_server
 
 
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 
 
 def run_server(directory, port, *, open_browser=True):
@@ -58,8 +58,13 @@ def main(argv=None):
     serve = commands.add_parser("serve", help="serve a saved plan locally")
     serve.add_argument("directory", nargs="?", type=Path, default=Path.cwd())
     server_options(serve)
+    update = commands.add_parser("update", help="update board files in an existing plan")
+    update.add_argument("directory", nargs="?", type=Path, default=Path.cwd())
     args = parser.parse_args(argv)
     try:
+        if args.command == "update":
+            print(f"Updated board assets in {update_board_assets(args.directory)}")
+            return 0
         if args.command == "init":
             if args.outline is None:
                 prepare_project(args.directory, VERSION)

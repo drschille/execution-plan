@@ -97,3 +97,39 @@ class CommandTest(unittest.TestCase):
             for name in ("dependency-graph.html", "dependency-graph.css", "dependency-graph.js"):
                 self.assertEqual((root / "plans" / name).read_bytes(), (ROOT / name).read_bytes())
                 self.assertFalse((root / name).exists())
+
+    def test_update_refreshes_assets_without_changing_plan_data(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "plan"
+            outline = ROOT / "examples/community-garden.json"
+            result = self.command("init", str(directory), "--outline", str(outline), "--no-serve")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            plan_before = (directory / "plan.json").read_bytes()
+            task_before = (directory / "tasks/G1.md").read_bytes()
+            for name in ("dependency-graph.html", "dependency-graph.css", "dependency-graph.js"):
+                (directory / name).write_text("outdated board asset")
+
+            result = self.command("update", str(directory))
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Updated board assets", result.stdout)
+            self.assertEqual((directory / "plan.json").read_bytes(), plan_before)
+            self.assertEqual((directory / "tasks/G1.md").read_bytes(), task_before)
+            for name in ("dependency-graph.html", "dependency-graph.css", "dependency-graph.js"):
+                self.assertEqual((directory / name).read_bytes(), (ROOT / name).read_bytes())
+
+    def test_update_accepts_project_root_for_shared_plan_assets(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary) / "project"
+            directory = root / "plans" / "demo"
+            outline = ROOT / "examples/community-garden.json"
+            result = self.command("init", str(directory), "--outline", str(outline), "--no-serve")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for name in ("dependency-graph.html", "dependency-graph.css", "dependency-graph.js"):
+                (root / "plans" / name).write_text("outdated board asset")
+
+            result = self.command("update", str(root))
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for name in ("dependency-graph.html", "dependency-graph.css", "dependency-graph.js"):
+                self.assertEqual((root / "plans" / name).read_bytes(), (ROOT / name).read_bytes())
