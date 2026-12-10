@@ -269,6 +269,7 @@ class SetupApiTest(unittest.TestCase):
                 worker.start()
                 try:
                     self.assertEqual(self.request("GET", "/")[0], 302)
+                    self.assertFalse(self.request("GET", "/plans/first/api/project")[1]["hasPlanPicker"])
                     initialize_repository(example, second)
                     self.assertFalse((second / shared_script.name).exists())
                     with self.subTest("picker links to both plans"):
@@ -277,6 +278,9 @@ class SetupApiTest(unittest.TestCase):
                         self.assertIn(b"Select a plan", page)
                         self.assertIn(b'href="/plans/first/"', page)
                         self.assertIn(b'href="/plans/second%20plan/"', page)
+                        self.assertEqual(self.request("GET", "/plans/"), (200, page))
+                        self.assertTrue(self.request("GET", "/plans/first/api/project")[1]["hasPlanPicker"])
+                        self.assertIn(b'href="/plans/"', self.request("GET", "/plans/first/")[1])
                     for prefix in ("/plans/first", "/plans/second%20plan"):
                         self.assertEqual(self.request("GET", prefix)[0], 302)
                         self.assertIn(b"dependency-graph.js", self.request("GET", prefix + "/")[1])

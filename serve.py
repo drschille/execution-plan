@@ -168,7 +168,7 @@ class GraphHandler(BaseHTTPRequestHandler):
     def select_plan(self):
         self.plan = self.server.plan
         self.route = self.path
-        if self.path.startswith("/plans/"):
+        if self.path.startswith("/plans/") and self.path != "/plans/":
             name, separator, route = self.path.removeprefix("/plans/").partition("/")
             self.plan = self.server.child_plan(unquote(name))
             if self.plan is None:
@@ -213,7 +213,13 @@ class GraphHandler(BaseHTTPRequestHandler):
             children = self.server.children() if (
                 (landing or setup) and self.plan is self.server.plan and self.plan.waiting
             ) else {}
-            if self.route == "/api/setup":
+            if self.route == "/plans/":
+                plans = self.server.children()
+                if plans:
+                    self.show_plan_picker(plans)
+                else:
+                    self.redirect("/")
+            elif self.route == "/api/setup":
                 self.json_response(200, {"ready": bool(children) or self.plan.ready()})
             elif landing and children and not self.plan.ready():
                 if len(children) == 1:
@@ -231,7 +237,8 @@ class GraphHandler(BaseHTTPRequestHandler):
             elif self.route == PLAN_URL:
                 self.json_response(200, self.plan.read())
             elif self.route == "/api/project":
-                self.json_response(200, project_info(self.root, self.plan.repository))
+                info = project_info(self.root, self.plan.repository)
+                self.json_response(200, {**info, "hasPlanPicker": len(self.server.children()) > 1})
             elif self.route in FILES:
                 filename, content_type = FILES[self.route]
                 path = (self.board_asset(filename, content_type) if filename in BOARD_ASSETS

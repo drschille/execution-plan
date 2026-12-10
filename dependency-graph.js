@@ -9,6 +9,32 @@ let revision;
 let repositoryPlan = false;
 let busy = false;
 let selected;
+const themePreference = window.matchMedia('(prefers-color-scheme: light)');
+const themeStorageKey = 'execution-plan-theme';
+let savedTheme;
+try { savedTheme = localStorage.getItem(themeStorageKey); } catch { savedTheme = null; }
+const themeToggle = document.getElementById('theme-toggle');
+function applyTheme(theme, persist = false) {
+  const selectedTheme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = selectedTheme;
+  const nextTheme = selectedTheme === 'dark' ? 'light' : 'dark';
+  if (themeToggle) themeToggle.setAttribute('aria-label', 'Switch to ' + nextTheme + ' theme');
+  const themeLabel = document.getElementById('theme-label');
+  const themeIcon = document.getElementById('theme-icon');
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeLabel) themeLabel.textContent = nextTheme === 'light' ? 'Light theme' : 'Dark theme';
+  if (themeIcon) themeIcon.textContent = nextTheme === 'light' ? '☀' : '☾';
+  if (themeColor) themeColor.content = selectedTheme === 'dark' ? '#171717' : '#f3f6f4';
+  if (persist) {
+    savedTheme = selectedTheme;
+    try { localStorage.setItem(themeStorageKey, selectedTheme); } catch { /* Theme still applies for this visit. */ }
+  }
+}
+applyTheme(savedTheme || (themePreference.matches ? 'light' : 'dark'));
+if (themeToggle) themeToggle.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+themePreference.addEventListener('change', event => {
+  if (!savedTheme) applyTheme(event.matches ? 'light' : 'dark');
+});
 function get(id) {
   const node = document.getElementById(id);
   if (!node) {
@@ -25,6 +51,7 @@ const edges = get('edges');
 const drawer = get('drawer');
 const editor = get('editor');
 const svg = 'http://www.w3.org/2000/svg';
+const edgeObserver = new ResizeObserver(drawEdges);
 
 function element(tag, className, value) {
   const node = document.createElement(tag);
@@ -34,6 +61,8 @@ function element(tag, className, value) {
 }
 
 function buildBoard() {
+  edgeObserver.disconnect();
+  edgeObserver.observe(board);
   cards.clear();
   get('legend').replaceChildren();
   edges.replaceChildren();
@@ -87,24 +116,25 @@ function buildBoard() {
         await saveUpdates({ [task.id]: { complete } }, get('plan-message'));
       };
       card.onclick = event => {
-        if (event.target === check || event.detail > 1) return;
+        if (button.contains(event.target) || check.contains(event.target)) return;
         selected = selected === task.id ? undefined : task.id;
         render();
-        if (selected) showDetails(false);
       };
-      card.ondblclick = event => {
-        if (event.target === check) return;
+      button.onclick = () => {
         selected = task.id;
         render();
         showDetails();
       };
       const footer = element('div', 'card-footer');
       footer.append(status, check);
-      card.append(meta, button, badge);
+      const title = element('div', 'card-title');
+      title.append(button);
+      card.append(meta, title, badge);
       if (task.agent) card.append(element('span', 'area', 'Agent: ' + task.agent));
       card.append(footer);
       cards.set(task.id, { card, button, status, statusLabel, branch, check });
       laneCards.append(card);
+      edgeObserver.observe(card);
     });
     board.append(lane);
   });
@@ -143,8 +173,9 @@ function render() {
     if (isReady) ready++;
     card.dataset.ready = String(isReady);
     card.dataset.done = String(check.checked);
+    check.hidden = !isReady && !check.checked;
     button.textContent = item.title;
-    check.setAttribute('aria-label', 'Mark ' + item.id + ' as complete: ' + item.title);
+    check.setAttribute('aria-label', 'Mark ' + item.id + (check.checked ? ' as incomplete: ' : ' as complete: ') + item.title);
     statusLabel.textContent = check.checked ? 'Done' : waiting.length ? waiting.join(', ') : 'Ready';
     status.title = !check.checked && waiting.length ? 'Waiting on ' + waiting.join(', ') : '';
     status.setAttribute('aria-label', status.title || statusLabel.textContent);
@@ -181,19 +212,18 @@ const prerequisites = task => 'Prerequisites: ' + (task.requires.join(', ') || '
 let detailsTrigger;
 let editBase;
 let editConflict = false;
-function showDetails(focusSheet = true) {
+function showDetails() {
   const task = byId.get(selected);
   if (!task || editor.open) return;
   const trigger = document.activeElement;
   if (!drawer.contains(trigger)) {
-    detailsTrigger = focusSheet && trigger === get('details') ? trigger : cards.get(selected).button;
+    detailsTrigger = trigger === get('details') ? trigger : cards.get(selected).button;
   }
   if (!drawer.open) {
     renderDetails(task);
-    drawer.show();
-    if (!focusSheet) detailsTrigger.focus({preventScroll: true});
+    drawer.showModal();
   }
-  if (focusSheet) get('close-details').focus({preventScroll: true});
+  get('close-details').focus({preventScroll: true});
 }
 
 function appendInlineMarkdown(node, text) {
@@ -292,11 +322,6 @@ drawer.addEventListener('close', () => {
     (detailsTrigger?.isConnected ? detailsTrigger : get('track')).focus({preventScroll: true});
   }
   detailsTrigger = undefined;
-});
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || event.defaultPrevented || !drawer.open || document.querySelector('dialog:modal')) return;
-  event.preventDefault();
-  drawer.close();
 });
 function repositoryDraft() {
   return Object.fromEntries(Object.keys(repositoryEditFields).flatMap(key => {
@@ -440,6 +465,11 @@ async function loadProject() {
       get(id).hidden = !value;
     }
     get('project-overview').hidden = !project.overview;
+    const breadcrumb = document.getElementById('plan-breadcrumb');
+    if (breadcrumb) {
+      breadcrumb.querySelector('[aria-current]').textContent = project.title;
+      breadcrumb.hidden = !project.hasPlanPicker;
+    }
   } catch {
     // The plan still works with generic labels if project information is unavailable.
   }
@@ -705,7 +735,6 @@ if (fromFile) {
   get('file-view').hidden = false;
 } else {
   get('plan-view').hidden = false;
-  new ResizeObserver(drawEdges).observe(board);
   loadProject();
   loadPlan(get('plan-message'));
   connectLivePlan();
