@@ -69,14 +69,14 @@ Resolve the command using the Bash bootstrap below. Save the code as a temporary
 #!/usr/bin/env bash
 set -euo pipefail
 
-version=0.5.1
+version=0.6.0
 base="https://github.com/drschille/execution-plan/releases/download/v$version"
 prefix="execution-plan-$version"
 
 if command -v execution-plan >/dev/null 2>&1; then
   installed=$(execution-plan --version 2>/dev/null || true)
   case "$installed" in
-    "execution-plan 0.5."*) exec execution-plan "$@" ;;
+    "execution-plan 0.6."*) exec execution-plan "$@" ;;
   esac
 fi
 
