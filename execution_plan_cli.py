@@ -12,7 +12,7 @@ from initialize import initialize_repository, prepare_project, update_board_asse
 from serve import graph_server
 
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 
 
 def run_server(directory, port, *, open_browser=True):
