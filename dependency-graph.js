@@ -502,9 +502,11 @@ function setBusy(value) {
 
 async function loadPlan(feedback, keepDraft = false) {
   if (busy) return;
+  const initialLoad = get('plan-view').hidden;
   setBusy(true);
   try {
     adoptPlan(await requestPlan());
+    if (initialLoad) get('plan-view').hidden = false;
     get('edit-reload').hidden = true;
     if (keepDraft) {
       message(feedback, selected ?
@@ -514,6 +516,7 @@ async function loadPlan(feedback, keepDraft = false) {
       message(feedback, '');
     }
   } catch {
+    if (initialLoad) get('plan-view').hidden = false;
     message(feedback, 'Could not load the plan. Check the launcher output and try reloading.', true);
   } finally {
     setBusy(false);
@@ -734,7 +737,6 @@ get('details').onclick = () => showDetails();
 if (fromFile) {
   get('file-view').hidden = false;
 } else {
-  get('plan-view').hidden = false;
   loadProject();
   loadPlan(get('plan-message'));
   connectLivePlan();
