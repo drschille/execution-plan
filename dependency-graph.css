@@ -162,10 +162,8 @@ progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }
 .card[data-ready=true] .state { color: var(--ready-ink); font-weight: 700; }
 .card[data-done=true] .state { color: #254432; }
 .detail-status::before { content: ''; width: .375rem; height: .375rem; flex: none; border-radius: 50%; background: currentColor; }
-.complete { appearance: none; display: grid; place-items: center; width: 1rem; height: 1rem; margin: 0; border: 1.5px solid var(--ready-ink); border-radius: .2rem; background: transparent; color: white; cursor: pointer; flex: none; }
-.complete::after { content: ''; width: .3rem; height: .52rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); }
-.complete:checked { width: 1.375rem; height: 1.375rem; border: 0; border-radius: 50%; background: #15803d; }
-.complete:checked::after { translate: 0 -2px; transform: rotate(45deg) scale(1); }
+.complete { appearance: none; display: grid; place-items: center; width: 1rem; height: 1rem; margin: 0; border: 1.5px solid var(--ready-ink); border-radius: .2rem; background: transparent; cursor: pointer; flex: none; }
+.complete:checked { width: 1.375rem; height: 1.375rem; border: 0; border-radius: 50%; background: #15803d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 11.5 10 16.5 19 7.5' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 72% 72% no-repeat; }
 .complete:disabled { opacity: .65; cursor: default; }
 @media (prefers-reduced-motion: no-preference) {
   :where(body, body *) {
@@ -180,7 +178,6 @@ progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }
   .card .area::before { transition: background-color var(--state-motion); }
   .card-footer { transition: min-block-size var(--state-motion), border-color var(--state-motion); }
   .complete { transition: width var(--state-motion), height var(--state-motion), border-radius var(--state-motion), background-color var(--state-motion); }
-  .complete::after { transition: transform var(--state-motion); }
 }
 #edges { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: visible; }
 .edge { fill: none; stroke: none; stroke-width: 1.75; }
